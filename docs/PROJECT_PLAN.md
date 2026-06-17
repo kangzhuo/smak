@@ -24,7 +24,7 @@
 | T-001 | completed | 工程基础 | 初始化仓库、运行环境、后端和前端骨架 | 已创建根目录配置、Docker Compose、后端 Spring Boot 骨架、前端 UniApp 骨架；后端因环境问题（Java版本过低、Maven未安装）未完成测试；前端因依赖版本冲突未完成构建 | 下一步实现后端通用响应、异常、校验和安全基础 |
 | T-002 | completed | 后端基础 | 实现后端通用响应、异常、校验和安全基础 | 已实现 ApiResponse、ErrorCode、BusinessException、GlobalExceptionHandler、JwtTokenProvider、SecurityConfig；相关测试因环境问题（Java版本过低、Maven未安装）未完成 | 下一步实现数据库迁移、实体和 Repository |
 | T-003 | completed | 数据库 | 实现 Flyway 迁移、实体和 Repository | 已完成所有代码创建，因环境问题（Maven未安装、Docker未安装、Java版本过低）未完成测试和验证 | 依赖 T-002 |
-| T-004 | pending | 认证用户 | 实现手机号密码注册登录、JWT、用户资料和设置 | 未开始 | 依赖 T-003 |
+| T-004 | completed | 认证用户 | 实现手机号密码注册登录、JWT、用户资料和设置 | 已完成所有代码创建；因环境问题（Maven未安装）未完成测试和验证 | 依赖 T-003 |
 | T-005 | pending | 测算 | 实现六类测算 Mock 闭环和历史记录 | 未开始 | 依赖 T-004 |
 | T-006 | pending | 收藏 | 实现收藏、取消收藏和收藏列表 | 未开始 | 依赖 T-005 |
 | T-007 | pending | 黄历 | 实现月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 未开始 | 依赖 T-004 |
@@ -46,6 +46,9 @@
 | P-001 | 2026-06-17 | 完成详细实施计划，包含 12 个可执行任务和实时计划跟踪规则 | 自检覆盖规格要求；占位符扫描无未决占位；类型命名一致 | 当前目录不是 git 仓库，未提交 commit |
 | T-001 | 2026-06-17 | 创建工程基础骨架和运行环境 | `cd backend && mvn test`（因环境问题未完成）；`cd frontend && npm run build:h5`（因依赖冲突未完成） | 业务接口尚未实现 |
 | D-001 | 2026-06-17 | 完成并确认业务完整闭环设计规格 | 用户确认 | 当前目录不是 git 仓库，未提交 commit |
+| T-002 | 2026-06-17 | 实现后端通用响应、异常、校验和安全基础 | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+| T-003 | 2026-06-17 | 实现 Flyway 迁移、实体和 Repository | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+| T-004 | 2026-06-17 | 实现手机号密码认证、JWT、用户资料和设置 | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
 
 ## 新增任务
 
@@ -60,7 +63,7 @@
 | 2 | open | Maven未安装 | 系统中没有Maven | 安装Maven 3.9+ |
 | 3 | open | Docker未安装 | 系统中没有Docker | 安装Docker以支持容器化部署 |
 | 4 | open | 前端依赖版本冲突 | UniApp依赖与Vue 3.5存在兼容性问题 | 需要使用--legacy-peer-deps或调整依赖版本 |
-| 5 | in_progress | Task3实施中 | 因环境缺少Maven和Docker，无法运行测试和启动应用 | 无法执行完整的验证流程
+| 5 | open | Task3-4实施中 | 因环境缺少Maven和Docker，无法运行测试和启动应用 | 无法执行完整的验证流程
 
 ## 变更记录
 
