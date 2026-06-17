@@ -1,0 +1,13 @@
+{
+  "name": "AI算命APP",
+  "appid": "__UNI__SMAK",
+  "description": "AI fortune app first-stage closed loop",
+  "versionName": "0.1.0",
+  "versionCode": "1",
+  "app-plus": {
+    "usingComponents": true
+  },
+  "h5": {
+    "title": "AI算命APP"
+  }
+}

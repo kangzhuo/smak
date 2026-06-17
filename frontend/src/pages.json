@@ -1,0 +1,15 @@
+{
+  "pages": [
+    { "path": "pages/home/index", "style": { "navigationBarTitleText": "AI算命" } },
+    { "path": "pages/auth/login", "style": { "navigationBarTitleText": "登录" } },
+    { "path": "pages/auth/register", "style": { "navigationBarTitleText": "注册" } }
+  ],
+  "tabBar": {
+    "color": "#8B7355",
+    "selectedColor": "#8B4513",
+    "backgroundColor": "#FFF8DC",
+    "list": [
+      { "pagePath": "pages/home/index", "text": "首页" }
+    ]
+  }
+}
