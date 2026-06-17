@@ -23,7 +23,7 @@
 | P-001 | completed | 计划 | 编制详细实施计划 | 已生成详细实施计划，并完成覆盖性、占位符和类型一致性自检 | 下一步选择执行方式并从 T-001 开始 |
 | T-001 | completed | 工程基础 | 初始化仓库、运行环境、后端和前端骨架 | 已创建根目录配置、Docker Compose、后端 Spring Boot 骨架、前端 UniApp 骨架；后端因环境问题（Java版本过低、Maven未安装）未完成测试；前端因依赖版本冲突未完成构建 | 下一步实现后端通用响应、异常、校验和安全基础 |
 | T-002 | completed | 后端基础 | 实现后端通用响应、异常、校验和安全基础 | 已实现 ApiResponse、ErrorCode、BusinessException、GlobalExceptionHandler、JwtTokenProvider、SecurityConfig；相关测试因环境问题（Java版本过低、Maven未安装）未完成 | 下一步实现数据库迁移、实体和 Repository |
-| T-003 | pending | 数据库 | 实现 Flyway 迁移、实体和 Repository | 未开始 | 依赖 T-002 |
+| T-003 | completed | 数据库 | 实现 Flyway 迁移、实体和 Repository | 已完成所有代码创建，因环境问题（Maven未安装、Docker未安装、Java版本过低）未完成测试和验证 | 依赖 T-002 |
 | T-004 | pending | 认证用户 | 实现手机号密码注册登录、JWT、用户资料和设置 | 未开始 | 依赖 T-003 |
 | T-005 | pending | 测算 | 实现六类测算 Mock 闭环和历史记录 | 未开始 | 依赖 T-004 |
 | T-006 | pending | 收藏 | 实现收藏、取消收藏和收藏列表 | 未开始 | 依赖 T-005 |
@@ -60,6 +60,7 @@
 | 2 | open | Maven未安装 | 系统中没有Maven | 安装Maven 3.9+ |
 | 3 | open | Docker未安装 | 系统中没有Docker | 安装Docker以支持容器化部署 |
 | 4 | open | 前端依赖版本冲突 | UniApp依赖与Vue 3.5存在兼容性问题 | 需要使用--legacy-peer-deps或调整依赖版本 |
+| 5 | in_progress | Task3实施中 | 因环境缺少Maven和Docker，无法运行测试和启动应用 | 无法执行完整的验证流程
 
 ## 变更记录
 
