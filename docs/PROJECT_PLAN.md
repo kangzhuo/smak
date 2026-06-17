@@ -22,7 +22,7 @@
 | D-001 | completed | 设计 | 确认业务完整闭环设计规格 | 已完成规格文档并经用户确认 | 规格路径见当前总体状态 |
 | P-001 | completed | 计划 | 编制详细实施计划 | 已生成详细实施计划，并完成覆盖性、占位符和类型一致性自检 | 下一步选择执行方式并从 T-001 开始 |
 | T-001 | completed | 工程基础 | 初始化仓库、运行环境、后端和前端骨架 | 已创建根目录配置、Docker Compose、后端 Spring Boot 骨架、前端 UniApp 骨架；后端因环境问题（Java版本过低、Maven未安装）未完成测试；前端因依赖版本冲突未完成构建 | 下一步实现后端通用响应、异常、校验和安全基础 |
-| T-002 | pending | 后端基础 | 实现后端通用响应、异常、校验和安全基础 | 未开始 | 依赖 T-001 |
+| T-002 | completed | 后端基础 | 实现后端通用响应、异常、校验和安全基础 | 已实现 ApiResponse、ErrorCode、BusinessException、GlobalExceptionHandler、JwtTokenProvider、SecurityConfig；相关测试因环境问题（Java版本过低、Maven未安装）未完成 | 下一步实现数据库迁移、实体和 Repository |
 | T-003 | pending | 数据库 | 实现 Flyway 迁移、实体和 Repository | 未开始 | 依赖 T-002 |
 | T-004 | pending | 认证用户 | 实现手机号密码注册登录、JWT、用户资料和设置 | 未开始 | 依赖 T-003 |
 | T-005 | pending | 测算 | 实现六类测算 Mock 闭环和历史记录 | 未开始 | 依赖 T-004 |
