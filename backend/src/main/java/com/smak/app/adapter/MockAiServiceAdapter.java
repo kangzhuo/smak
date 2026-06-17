@@ -3,10 +3,13 @@ package com.smak.app.adapter;
 import com.smak.app.calc.dto.CalcResultResponse;
 import com.smak.app.calc.dto.CalcSectionResponse;
 import com.smak.app.calc.dto.LuckyTipsResponse;
+import com.smak.app.chat.dto.ChatAnswerResponse;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
+@Component
 public class MockAiServiceAdapter implements AiServiceAdapter {
 
     @Override
@@ -122,6 +125,32 @@ public class MockAiServiceAdapter implements AiServiceAdapter {
             List.of("保持现状，静待时机"),
             new LuckyTipsResponse("白色", "4", "西方"),
             "本结果仅供娱乐参考，不构成任何建议"
+        );
+    }
+
+    @Override
+    public ChatAnswerResponse ask(String question) {
+        String answer = "根据命理分析，您所询问的事情需要综合考虑天时地利人和。" +
+            "建议您保持积极心态，谨慎行事，定会有所收获。" +
+            "本结果仅供娱乐参考，不构成任何建议。";
+
+        List<String> sources = List.of(
+            "《周易》",
+            "《三命通会》",
+            "《渊海子平》"
+        );
+
+        List<String> relatedQuestions = List.of(
+            "明天适合做什么？",
+            "近期财运如何？",
+            "有什么需要注意的事项？"
+        );
+
+        return new ChatAnswerResponse(
+            answer,
+            sources,
+            relatedQuestions,
+            LocalDateTime.now()
         );
     }
 }

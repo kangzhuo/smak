@@ -28,7 +28,7 @@
 | T-005 | completed | 测算 | 实现六类测算 Mock 闭环和历史记录 | 已完成所有代码创建；因环境问题（Maven未安装）未完成测试 | 依赖 T-004 |
 | T-006 | completed | 收藏 | 实现收藏、取消收藏和收藏列表 | 已完成所有代码创建；因环境问题（Java版本过低、Maven未安装）未完成测试 | 依赖 T-005 |
 | T-007 | completed | 黄历 | 实现月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 已创建所有代码文件；因环境问题（Java版本过低、Maven未安装）未完成测试 | 依赖 T-004 |
-| T-008 | pending | 问答 | 实现 AI 问答 Mock 闭环和问答历史 | 未开始 | 依赖 T-004 |
+| T-008 | completed | 问答 | 实现 AI 问答 Mock 闭环和问答历史 | 已创建所有代码文件；因环境问题（Java版本过低、Maven未安装）未完成测试 | 依赖 T-004 |
 | T-009 | pending | 前端基础 | 实现 UniApp 基础结构、主题、请求封装和登录态 | 未开始 | 依赖 T-001、T-004 |
 | T-010 | pending | 前端业务 | 实现登录注册、首页、六类测算、结果页、历史和收藏 | 未开始 | 依赖 T-009、T-005、T-006 |
 | T-011 | pending | 前端扩展 | 实现黄历、问答、个人中心和设置 | 未开始 | 依赖 T-009、T-007、T-008 |
@@ -51,6 +51,8 @@
 | T-004 | 2026-06-17 | 实现手机号密码认证、JWT、用户资料和设置 | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
 | T-005 | 2026-06-17 | 实现六类测算 Mock 闭环和历史记录 | 已创建所有代码文件；因环境问题（Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
 | T-006 | 2026-06-17 | 实现收藏、取消收藏和收藏列表 | 已创建 Favorite DTO、FavoriteService、FavoriteController 和 FavoriteServiceTest；因环境问题（Java版本过低、Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+| T-007 | 2026-06-17 | 实现黄历月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 已创建所有代码文件；因环境问题（Java版本过低、Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+| T-008 | 2026-06-17 | 实现 AI 问答 Mock 闭环和问答历史 | 已创建 Chat DTO、ChatService、ChatController、ChatServiceTest，扩展 AiServiceAdapter 和 MockAiServiceAdapter；因环境问题（Java版本过低、Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
 
 ## 新增任务
 
