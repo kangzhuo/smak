@@ -1,8 +1,8 @@
 package com.smak.app.lunar;
 
+import com.smak.app.common.api.ApiResponse;
 import com.smak.app.lunar.dto.*;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -19,32 +19,32 @@ public class LunarController {
     }
 
     @GetMapping("/today")
-    public ResponseEntity<LunarDateResponse> getToday() {
+    public ApiResponse<LunarDateResponse> getToday() {
         LocalDate today = lunarService.getToday();
-        return ResponseEntity.ok(lunarService.getDate(today));
+        return ApiResponse.success(lunarService.getDate(today));
     }
 
     @GetMapping("/date")
-    public ResponseEntity<LunarDateResponse> getDate(
+    public ApiResponse<LunarDateResponse> getDate(
             @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
     ) {
-        return ResponseEntity.ok(lunarService.getDate(date));
+        return ApiResponse.success(lunarService.getDate(date));
     }
 
     @GetMapping("/month")
-    public ResponseEntity<LunarMonthResponse> getMonth(
+    public ApiResponse<LunarMonthResponse> getMonth(
             @RequestParam("year") Integer year,
             @RequestParam("month") Integer month
     ) {
-        return ResponseEntity.ok(lunarService.getMonth(year, month));
+        return ApiResponse.success(lunarService.getMonth(year, month));
     }
 
     @GetMapping("/jiri")
-    public ResponseEntity<List<JiriResponse>> getJiri(
+    public ApiResponse<List<JiriResponse>> getJiri(
             @RequestParam("type") String type,
             @RequestParam("startDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam("endDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
     ) {
-        return ResponseEntity.ok(lunarService.getJiri(type, startDate, endDate));
+        return ApiResponse.success(lunarService.getJiri(type, startDate, endDate));
     }
 }

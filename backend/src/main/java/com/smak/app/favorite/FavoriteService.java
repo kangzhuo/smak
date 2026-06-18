@@ -40,6 +40,7 @@ public class FavoriteService {
                     favorite.getId(),
                     favorite.getCalcRecordId(),
                     favorite.getCalcType(),
+                    record.getSummary(),
                     favorite.getCreatedAt()
             );
         }
@@ -55,6 +56,7 @@ public class FavoriteService {
                 favorite.getId(),
                 favorite.getCalcRecordId(),
                 favorite.getCalcType(),
+                record.getSummary(),
                 favorite.getCreatedAt()
         );
     }
@@ -62,12 +64,19 @@ public class FavoriteService {
     public List<FavoriteResponse> getFavorites(Long userId) {
         List<Favorite> favorites = favoriteRepository.findByUserIdOrderByCreatedAtDesc(userId);
         return favorites.stream()
-                .map(favorite -> new FavoriteResponse(
-                        favorite.getId(),
-                        favorite.getCalcRecordId(),
-                        favorite.getCalcType(),
-                        favorite.getCreatedAt()
-                ))
+                .map(favorite -> {
+                    // Get summary from associated CalcRecord
+                    String summary = calcRecordRepository.findById(favorite.getCalcRecordId())
+                            .map(CalcRecord::getSummary)
+                            .orElse(null);
+                    return new FavoriteResponse(
+                            favorite.getId(),
+                            favorite.getCalcRecordId(),
+                            favorite.getCalcType(),
+                            summary,
+                            favorite.getCreatedAt()
+                    );
+                })
                 .toList();
     }
 

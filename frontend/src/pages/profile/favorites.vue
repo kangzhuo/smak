@@ -12,10 +12,10 @@
       >
         <view class="favorite-content" @click="goToResult(favorite.recordId)">
           <view class="favorite-header">
-            <view class="favorite-type">{{ favorite.recordType }}</view>
+            <view class="favorite-type">{{ favorite.calcType }}</view>
             <view class="favorite-date">{{ formatDate(favorite.createdAt) }}</view>
           </view>
-          <view class="favorite-summary" v-if="favorite.recordSummary">{{ favorite.recordSummary }}</view>
+          <view class="favorite-summary" v-if="favorite.summary">{{ favorite.summary }}</view>
         </view>
         <view class="favorite-action" @click.stop="removeFavoriteItem(favorite.id)">
           ❌

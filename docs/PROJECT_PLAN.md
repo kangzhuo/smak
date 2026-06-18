@@ -63,6 +63,13 @@
 
 | ID | 状态 | 来源 | 任务 | 接手提示 |
 |---|---|---|---|---|
+| F-001 | completed | 最终审查 | 修复 favorite.js 取消收藏 by record 路径（`/api/favorites/record/${recordId}` → `/api/favorites/by-record/${recordId}`） | 已完成 |
+| F-002 | completed | 最终审查 | 修复 calc.js 记录详情路径（`/api/calc/record/${id}` → `/api/calc/records/${id}`） | 已完成 |
+| F-003 | completed | 最终审查 | 修复 FavoriteResponse 增加 summary 字段并在 FavoriteService 中填充 | 已完成 |
+| F-004 | completed | 最终审查 | 修复 favorites.vue 使用正确字段（recordType→calcType, recordSummary→summary） | 已完成 |
+| F-005 | completed | 最终审查 | 修复 LunarController 返回 ApiResponse 而非 ResponseEntity | 已完成 |
+| F-006 | completed | 最终审查 | 修复 result.vue 使用 record.result 字段而非直接从 record 读取 | 已完成 |
+| F-007 | completed | 最终审查 | 修复 lunar.js GET 参数显式拼接 query string | 已完成 |
 
 ## 待解决问题 / 阻塞项
 
@@ -81,3 +88,4 @@
 |---|---|---|
 | 2026-06-17 | 完成详细实施计划并将 P-001 标记为 completed | writing-plans 阶段完成 |
 | 2026-06-17 | 创建项目计划与执行跟踪文件，登记设计、计划和实施任务 | 用户要求实时跟踪计划执行 |
+| 2026-06-18 | 完成最终代码审查修复（7项关键问题修复） | 最终审查发现并修复 Critical/Important 问题 |

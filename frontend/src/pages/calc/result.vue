@@ -2,35 +2,35 @@
   <view class="result-page" v-if="record">
     <BaseCard>
       <view class="result-header">
-        <view class="result-type">{{ record.type }}</view>
-        <view class="result-score" v-if="record.score">
-          <text class="score-number">{{ record.score }}</text>
+        <view class="result-type">{{ record.calcType }}</view>
+        <view class="result-score" v-if="record.result && record.result.score">
+          <text class="score-number">{{ record.result.score }}</text>
           <text class="score-label">分</text>
         </view>
       </view>
 
-      <view class="result-summary" v-if="record.summary">
-        {{ record.summary }}
+      <view class="result-summary" v-if="record.result && record.result.summary">
+        {{ record.result.summary }}
       </view>
 
-      <ResultSection v-if="record.sections && record.sections.length" v-for="(section, index) in record.sections" :key="index" :title="section.title">
+      <ResultSection v-if="record.result && record.result.sections && record.result.sections.length" v-for="(section, index) in record.result.sections" :key="index" :title="section.title">
         <view class="section-content">{{ section.content }}</view>
       </ResultSection>
 
-      <ResultSection v-if="record.suggestions && record.suggestions.length" title="建议">
+      <ResultSection v-if="record.result && record.result.suggestions && record.result.suggestions.length" title="建议">
         <view class="suggestions">
-          <view v-for="(suggestion, index) in record.suggestions" :key="index" class="suggestion-item">
+          <view v-for="(suggestion, index) in record.result.suggestions" :key="index" class="suggestion-item">
             • {{ suggestion }}
           </view>
         </view>
       </ResultSection>
 
-      <ResultSection v-if="record.luckyTips" title="开运贴士">
-        <view class="lucky-tips">{{ record.luckyTips }}</view>
+      <ResultSection v-if="record.result && record.result.luckyTips" title="开运贴士">
+        <view class="lucky-tips">{{ record.result.luckyTips }}</view>
       </ResultSection>
 
-      <view class="disclaimer">
-        测算结果仅供参考，请勿过度迷信
+      <view class="disclaimer" v-if="record.result && record.result.disclaimer">
+        {{ record.result.disclaimer }}
       </view>
 
       <view class="actions">
@@ -83,7 +83,7 @@ const checkFavorite = async () => {
   try {
     const favorites = await listFavorites()
     if (favorites && favorites.length) {
-      isFavorited.value = favorites.some(f => f.recordId === recordId)
+      isFavorited.value = favorites.some(f => f.recordId === record.value.id)
     }
   } catch (e) {
     // ignore
@@ -93,11 +93,11 @@ const checkFavorite = async () => {
 const toggleFavorite = async () => {
   try {
     if (isFavorited.value) {
-      await removeFavoriteByRecord(recordId)
+      await removeFavoriteByRecord(record.value.id)
       isFavorited.value = false
       uni.showToast({ title: '已取消收藏', icon: 'success' })
     } else {
-      await addFavorite({ recordId })
+      await addFavorite({ recordId: record.value.id })
       isFavorited.value = true
       uni.showToast({ title: '收藏成功', icon: 'success' })
     }
