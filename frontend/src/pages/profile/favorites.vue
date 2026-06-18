@@ -17,7 +17,7 @@
           </view>
           <view class="favorite-summary" v-if="favorite.recordSummary">{{ favorite.recordSummary }}</view>
         </view>
-        <view class="favorite-action" @click.stop="removeFavorite(favorite.id)">
+        <view class="favorite-action" @click.stop="removeFavoriteItem(favorite.id)">
           ❌
         </view>
       </view>

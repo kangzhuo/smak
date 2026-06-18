@@ -83,3 +83,16 @@ Error: Cannot find module '@dcloudio/uni-cli-shared'
 1. **Node.js 版本兼容性** - UniApp 与 Node.js v24 不兼容，建议使用 Node.js 16/18/20 LTS
 2. **未进行端到端测试** - 因环境限制无法启动后端和前端进行完整流程验证
 3. **Git 仓库未初始化** - 当前目录不是 git 仓库，代码未提交
+
+## 本次修复 (T-010)
+
+### 修复内容
+- 修复了收藏页面的函数名不匹配问题：将模板中调用的 `removeFavorite(favorite.id)` 改为 `removeFavoriteItem(favorite.id)`，与脚本中定义的函数名保持一致
+- 避免了运行时错误 `removeFavorite is not defined`
+
+### 测试尝试
+1. 检查了文件修改，确认模板和脚本中的函数名已统一
+2. 尝试运行构建命令：`cd frontend && npm run build:h5`，因 Node.js v24 与 UniApp 依赖不兼容失败，错误信息：`Cannot find module '@dcloudio/uni-cli-shared'`
+
+### 影响范围
+仅修改了 `frontend/src/pages/profile/favorites.vue` 文件，不影响其他功能模块
