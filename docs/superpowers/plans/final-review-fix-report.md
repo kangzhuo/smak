@@ -88,3 +88,7 @@
 ## 总结
 
 所有 7 项修复项均已按最小完整修复，修复范围控制在明确问题本身，未做架构级改动，符合最终审查要求。
+
+## 复审后补充修复
+
+- 修复 `frontend/src/api/lunar.js` query 参数未编码的 Minor 问题，新增 `encode()` helper，并对 date/year/month/type/startDate/endDate 使用 `encodeURIComponent`。
