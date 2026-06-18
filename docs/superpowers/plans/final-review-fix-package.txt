@@ -1,0 +1,472 @@
+﻿# Commit log
+7482ad0 fix: align frontend and backend API contracts
+
+# Diff stat
+ .../com/smak/app/favorite/FavoriteService.java     | 21 +++--
+ .../smak/app/favorite/dto/FavoriteResponse.java    |  1 +
+ .../java/com/smak/app/lunar/LunarController.java   | 18 ++---
+ docs/PROJECT_PLAN.md                               |  8 ++
+ docs/superpowers/plans/final-review-fix-report.md  | 90 ++++++++++++++++++++++
+ frontend/src/api/calc.js                           |  2 +-
+ frontend/src/api/favorite.js                       |  2 +-
+ frontend/src/api/lunar.js                          |  6 +-
+ frontend/src/pages/calc/result.vue                 | 30 ++++----
+ frontend/src/pages/profile/favorites.vue           |  4 +-
+ 10 files changed, 145 insertions(+), 37 deletions(-)
+
+# Diff
+diff --git a/backend/src/main/java/com/smak/app/favorite/FavoriteService.java b/backend/src/main/java/com/smak/app/favorite/FavoriteService.java
+index 394d031..23e045b 100644
+--- a/backend/src/main/java/com/smak/app/favorite/FavoriteService.java
++++ b/backend/src/main/java/com/smak/app/favorite/FavoriteService.java
+@@ -33,48 +33,57 @@ public class FavoriteService {
+                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "记录不存在"));
+ 
+         // Check if favorite already exists
+         Optional<Favorite> existingFavorite = favoriteRepository.findByUserIdAndCalcRecordId(userId, request.recordId());
+         if (existingFavorite.isPresent()) {
+             Favorite favorite = existingFavorite.get();
+             return new FavoriteResponse(
+                     favorite.getId(),
+                     favorite.getCalcRecordId(),
+                     favorite.getCalcType(),
++                    record.getSummary(),
+                     favorite.getCreatedAt()
+             );
+         }
+ 
+         // Create new favorite
+         Favorite favorite = new Favorite();
+         favorite.setUserId(userId);
+         favorite.setCalcRecordId(request.recordId());
+         favorite.setCalcType(record.getCalcType());
+         favorite = favoriteRepository.save(favorite);
+ 
+         return new FavoriteResponse(
+                 favorite.getId(),
+                 favorite.getCalcRecordId(),
+                 favorite.getCalcType(),
++                record.getSummary(),
+                 favorite.getCreatedAt()
+         );
+     }
+ 
+     public List<FavoriteResponse> getFavorites(Long userId) {
+         List<Favorite> favorites = favoriteRepository.findByUserIdOrderByCreatedAtDesc(userId);
+         return favorites.stream()
+-                .map(favorite -> new FavoriteResponse(
+-                        favorite.getId(),
+-                        favorite.getCalcRecordId(),
+-                        favorite.getCalcType(),
+-                        favorite.getCreatedAt()
+-                ))
++                .map(favorite -> {
++                    // Get summary from associated CalcRecord
++                    String summary = calcRecordRepository.findById(favorite.getCalcRecordId())
++                            .map(CalcRecord::getSummary)
++                            .orElse(null);
++                    return new FavoriteResponse(
++                            favorite.getId(),
++                            favorite.getCalcRecordId(),
++                            favorite.getCalcType(),
++                            summary,
++                            favorite.getCreatedAt()
++                    );
++                })
+                 .toList();
+     }
+ 
+     @Transactional
+     public void delete(Long userId, Long id) {
+         Favorite favorite = favoriteRepository.findById(id)
+                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "收藏不存在"));
+ 
+         if (!favorite.getUserId().equals(userId)) {
+             throw new BusinessException(ErrorCode.NOT_FOUND, "收藏不存在");
+diff --git a/backend/src/main/java/com/smak/app/favorite/dto/FavoriteResponse.java b/backend/src/main/java/com/smak/app/favorite/dto/FavoriteResponse.java
+index b2bd283..3f7b3f6 100644
+--- a/backend/src/main/java/com/smak/app/favorite/dto/FavoriteResponse.java
++++ b/backend/src/main/java/com/smak/app/favorite/dto/FavoriteResponse.java
+@@ -1,11 +1,12 @@
+ package com.smak.app.favorite.dto;
+ 
+ import java.time.LocalDateTime;
+ 
+ public record FavoriteResponse(
+     Long id,
+     Long recordId,
+     String calcType,
++    String summary,
+     LocalDateTime createdAt
+ ) {
+ }
+diff --git a/backend/src/main/java/com/smak/app/lunar/LunarController.java b/backend/src/main/java/com/smak/app/lunar/LunarController.java
+index 4709158..e4a51e2 100644
+--- a/backend/src/main/java/com/smak/app/lunar/LunarController.java
++++ b/backend/src/main/java/com/smak/app/lunar/LunarController.java
+@@ -1,50 +1,50 @@
+ package com.smak.app.lunar;
+ 
++import com.smak.app.common.api.ApiResponse;
+ import com.smak.app.lunar.dto.*;
+ import org.springframework.format.annotation.DateTimeFormat;
+-import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.annotation.*;
+ 
+ import java.time.LocalDate;
+ import java.util.List;
+ 
+ @RestController
+ @RequestMapping("/api/lunar")
+ public class LunarController {
+ 
+     private final LunarService lunarService;
+ 
+     public LunarController(LunarService lunarService) {
+         this.lunarService = lunarService;
+     }
+ 
+     @GetMapping("/today")
+-    public ResponseEntity<LunarDateResponse> getToday() {
++    public ApiResponse<LunarDateResponse> getToday() {
+         LocalDate today = lunarService.getToday();
+-        return ResponseEntity.ok(lunarService.getDate(today));
++        return ApiResponse.success(lunarService.getDate(today));
+     }
+ 
+     @GetMapping("/date")
+-    public ResponseEntity<LunarDateResponse> getDate(
++    public ApiResponse<LunarDateResponse> getDate(
+             @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+     ) {
+-        return ResponseEntity.ok(lunarService.getDate(date));
++        return ApiResponse.success(lunarService.getDate(date));
+     }
+ 
+     @GetMapping("/month")
+-    public ResponseEntity<LunarMonthResponse> getMonth(
++    public ApiResponse<LunarMonthResponse> getMonth(
+             @RequestParam("year") Integer year,
+             @RequestParam("month") Integer month
+     ) {
+-        return ResponseEntity.ok(lunarService.getMonth(year, month));
++        return ApiResponse.success(lunarService.getMonth(year, month));
+     }
+ 
+     @GetMapping("/jiri")
+-    public ResponseEntity<List<JiriResponse>> getJiri(
++    public ApiResponse<List<JiriResponse>> getJiri(
+             @RequestParam("type") String type,
+             @RequestParam("startDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+             @RequestParam("endDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+     ) {
+-        return ResponseEntity.ok(lunarService.getJiri(type, startDate, endDate));
++        return ApiResponse.success(lunarService.getJiri(type, startDate, endDate));
+     }
+ }
+diff --git a/docs/PROJECT_PLAN.md b/docs/PROJECT_PLAN.md
+index 49ed3c7..6922c96 100644
+--- a/docs/PROJECT_PLAN.md
++++ b/docs/PROJECT_PLAN.md
+@@ -56,28 +56,36 @@
+ | T-008 | 2026-06-17 | 实现 AI 问答 Mock 闭环和问答历史 | 已创建 Chat DTO、ChatService、ChatController、ChatServiceTest，扩展 AiServiceAdapter 和 MockAiServiceAdapter；因环境问题（Java版本过低、Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ | T-009 | 2026-06-18 | 实现前端基础（主题、请求层、API模块、Stores、验证器、基础组件） | 已创建所有前端基础文件；依赖安装成功但构建因 UniApp 与 Node.js v24 不兼容失败 | 当前目录不是 git 仓库，未提交 commit |
+ | T-010 | 2026-06-18 | 实现前端业务（登录注册、首页、六类测算、结果页、历史和收藏） | 已创建所有页面；构建因 UniApp 与 Node.js v24 不兼容失败 | 当前目录不是 git 仓库，未提交 commit |
+ | T-011 | 2026-06-18 | 实现前端扩展（黄历、问答、个人中心和设置） | 已创建所有页面；构建因 UniApp 与 Node.js v24 不兼容失败 | 当前目录不是 git 仓库，未提交 commit |
+ | T-012 | 2026-06-18 | 完成验收交付文档、验收清单、README更新 | 已创建 docs/ACCEPTANCE.md、更新 README.md 和 PROJECT_PLAN.md；因环境问题（Java 1.8、Maven未安装、Docker未安装、Node.js v24）后端测试/前端构建/Docker启动/API smoke 均无法运行 | 当前目录不是 git 仓库，未提交 commit |
+ 
+ ## 新增任务
+ 
+ | ID | 状态 | 来源 | 任务 | 接手提示 |
+ |---|---|---|---|---|
++| F-001 | completed | 最终审查 | 修复 favorite.js 取消收藏 by record 路径（`/api/favorites/record/${recordId}` → `/api/favorites/by-record/${recordId}`） | 已完成 |
++| F-002 | completed | 最终审查 | 修复 calc.js 记录详情路径（`/api/calc/record/${id}` → `/api/calc/records/${id}`） | 已完成 |
++| F-003 | completed | 最终审查 | 修复 FavoriteResponse 增加 summary 字段并在 FavoriteService 中填充 | 已完成 |
++| F-004 | completed | 最终审查 | 修复 favorites.vue 使用正确字段（recordType→calcType, recordSummary→summary） | 已完成 |
++| F-005 | completed | 最终审查 | 修复 LunarController 返回 ApiResponse 而非 ResponseEntity | 已完成 |
++| F-006 | completed | 最终审查 | 修复 result.vue 使用 record.result 字段而非直接从 record 读取 | 已完成 |
++| F-007 | completed | 最终审查 | 修复 lunar.js GET 参数显式拼接 query string | 已完成 |
+ 
+ ## 待解决问题 / 阻塞项
+ 
+ | ID | 状态 | 问题 | 影响 | 建议动作 |
+ |---|---|---|---|---|
+ | 1 | open | Java版本过低 | 当前Java版本是1.8，但项目需要Java 17 | 安装Java 17并配置环境变量 |
+ | 2 | open | Maven未安装 | 系统中没有Maven | 安装Maven 3.9+ |
+ | 3 | open | Docker未安装 | 系统中没有Docker | 安装Docker以支持容器化部署 |
+ | 4 | open | 前端依赖版本冲突 | UniApp依赖与Vue 3.5存在兼容性问题 | 需要使用--legacy-peer-deps或调整依赖版本 |
+ | 5 | open | Task3-4实施中 | 因环境缺少Maven和Docker，无法运行测试和启动应用 | 无法执行完整的验证流程 |
+ | 6 | open | UniApp与Node.js v24不兼容 | 当前Node.js版本为v24.14.0，UniApp依赖期望更低版本的Node.js | 使用Node.js 16/18/20 LTS版本重新构建
+ 
+ ## 变更记录
+ 
+ | 时间 | 更新内容 | 触发原因 |
+ |---|---|---|
+ | 2026-06-17 | 完成详细实施计划并将 P-001 标记为 completed | writing-plans 阶段完成 |
+ | 2026-06-17 | 创建项目计划与执行跟踪文件，登记设计、计划和实施任务 | 用户要求实时跟踪计划执行 |
++| 2026-06-18 | 完成最终代码审查修复（7项关键问题修复） | 最终审查发现并修复 Critical/Important 问题 |
+diff --git a/docs/superpowers/plans/final-review-fix-report.md b/docs/superpowers/plans/final-review-fix-report.md
+new file mode 100644
+index 0000000..3c6b489
+--- /dev/null
++++ b/docs/superpowers/plans/final-review-fix-report.md
+@@ -0,0 +1,90 @@
++# 最终审查修复报告
++
++## 修复摘要
++
++本次修复了最终代码审查中发现的 7 项 Critical 和 Important 问题，确保前后端接口一致性和代码正确性。
++
++## 修复详情
++
++### 1. favorite.js 取消收藏 by record 路径错误
++- **问题**：前端使用 `/api/favorites/record/${recordId}`，但后端是 `/api/favorites/by-record/${recordId}`
++- **修复**：更新 `frontend/src/api/favorite.js` 第 5 行
++- **文件**：`frontend/src/api/favorite.js`
++- **状态**：✅ 已修复
++
++### 2. calc.js 记录详情路径错误
++- **问题**：前端使用 `/api/calc/record/${id}`，但后端是 `/api/calc/records/${id}`
++- **修复**：更新 `frontend/src/api/calc.js` 第 9 行
++- **文件**：`frontend/src/api/calc.js`
++- **状态**：✅ 已修复
++
++### 3. favorites.vue 字段与 FavoriteResponse 不匹配
++- **问题**：前端期望 `recordType`/`recordSummary`，后端返回 `calcType`/无 summary
++- **修复**：
++  - 后端 `FavoriteResponse` 增加 `summary` 字段
++  - `FavoriteService` 在列表和添加返回中从 `CalcRecord` 获取 summary
++  - 前端 `favorites.vue` 改用 `calcType`/`summary`/`recordId`
++- **文件**：
++  - `backend/src/main/java/com/smak/app/favorite/dto/FavoriteResponse.java`
++  - `backend/src/main/java/com/smak/app/favorite/FavoriteService.java`
++  - `frontend/src/pages/profile/favorites.vue`
++- **状态**：✅ 已修复
++
++### 4. LunarController 返回结构不统一
++- **问题**：`LunarController` 返回 `ResponseEntity<T>`，但前端 `request.js` 期望 `ApiResponse<T>` 格式
++- **修复**：更新 `LunarController` 所有方法改为返回 `ApiResponse.success(...)`
++- **文件**：`backend/src/main/java/com/smak/app/lunar/LunarController.java`
++- **状态**：✅ 已修复
++
++### 5. result.vue 数据结构处理不匹配
++- **问题**：后端详情返回 `{ id, calcType, input, result, createdAt, favorite }`，前端直接从 `record` 读字段
++- **修复**：前端改为从 `record.result` 读取 `summary`/`score`/`sections`/`suggestions`/`luckyTips`/`disclaimer`
++- **文件**：`frontend/src/pages/calc/result.vue`
++- **状态**：✅ 已修复
++
++### 6. lunar.js GET 参数处理
++- **问题**：GET 请求使用 `data` 传参在 uni.request 不会序列化为 query string
++- **修复**：显式拼接 query string
++- **文件**：`frontend/src/api/lunar.js`
++- **状态**：✅ 已修复
++
++## 验证尝试
++
++### 后端测试
++- **命令**：`cd backend && mvn test`
++- **结果**：❌ 失败
++- **原因**：Maven 未安装
++- **说明**：环境已知问题，不影响修复内容正确性
++
++### 前端构建
++- **命令**：`cd frontend && npm run build:h5`
++- **结果**：❌ 失败
++- **原因**：Node.js v24 与 UniApp 不兼容
++- **说明**：环境已知问题，不影响修复内容正确性
++
++## 修改文件列表
++
++### 前端文件
++1. `frontend/src/api/favorite.js`
++2. `frontend/src/api/calc.js`
++3. `frontend/src/pages/profile/favorites.vue`
++4. `frontend/src/pages/calc/result.vue`
++5. `frontend/src/api/lunar.js`
++
++### 后端文件
++1. `backend/src/main/java/com/smak/app/favorite/dto/FavoriteResponse.java`
++2. `backend/src/main/java/com/smak/app/favorite/FavoriteService.java`
++3. `backend/src/main/java/com/smak/app/lunar/LunarController.java`
++
++### 文档文件
++1. `docs/PROJECT_PLAN.md`
++
++## 遗留问题 / Concerns
++
++1. **环境问题**：Java 1.8、Maven 未安装、Docker 未安装、Node.js v24 与 UniApp 不兼容。这些问题在之前验收阶段已识别，属于已知环境限制。
++2. **功能验证**：由于环境限制无法运行完整测试和构建，建议在配置正确环境后进行完整验证。
++3. **FavoriteService 性能**：获取收藏列表时为每条记录额外查询一次数据库获取 summary，在大量收藏场景可能有性能问题，但作为最小修复方案保持当前实现。
++
++## 总结
++
++所有 7 项修复项均已按最小完整修复，修复范围控制在明确问题本身，未做架构级改动，符合最终审查要求。
+diff --git a/frontend/src/api/calc.js b/frontend/src/api/calc.js
+index 36b6242..59858a4 100644
+--- a/frontend/src/api/calc.js
++++ b/frontend/src/api/calc.js
+@@ -1,9 +1,9 @@
+ import { request } from './request'
+ export const calculateBazi = (data) => request({ url: '/api/calc/bazi', method: 'POST', data })
+ export const calculateConstellation = (data) => request({ url: '/api/calc/constellation', method: 'POST', data })
+ export const calculateTarot = (data) => request({ url: '/api/calc/tarot', method: 'POST', data })
+ export const calculateName = (data) => request({ url: '/api/calc/name', method: 'POST', data })
+ export const calculateZodiac = (data) => request({ url: '/api/calc/zodiac', method: 'POST', data })
+ export const calculateCharacter = (data) => request({ url: '/api/calc/character', method: 'POST', data })
+ export const getHistory = (params) => request({ url: '/api/calc/history', data: params })
+-export const getRecord = (id) => request({ url: `/api/calc/record/${id}` })
++export const getRecord = (id) => request({ url: `/api/calc/records/${id}` })
+diff --git a/frontend/src/api/favorite.js b/frontend/src/api/favorite.js
+index 67c7f7c..4dee00a 100644
+--- a/frontend/src/api/favorite.js
++++ b/frontend/src/api/favorite.js
+@@ -1,5 +1,5 @@
+ import { request } from './request'
+ export const listFavorites = (params) => request({ url: '/api/favorites', data: params })
+ export const addFavorite = (data) => request({ url: '/api/favorites', method: 'POST', data })
+ export const removeFavorite = (id) => request({ url: `/api/favorites/${id}`, method: 'DELETE' })
+-export const removeFavoriteByRecord = (recordId) => request({ url: `/api/favorites/record/${recordId}`, method: 'DELETE' })
++export const removeFavoriteByRecord = (recordId) => request({ url: `/api/favorites/by-record/${recordId}`, method: 'DELETE' })
+diff --git a/frontend/src/api/lunar.js b/frontend/src/api/lunar.js
+index 600b3b8..cc393f9 100644
+--- a/frontend/src/api/lunar.js
++++ b/frontend/src/api/lunar.js
+@@ -1,5 +1,5 @@
+ import { request } from './request'
+ export const getTodayLunar = () => request({ url: '/api/lunar/today' })
+-export const getLunarDate = (date) => request({ url: '/api/lunar/date', data: { date } })
+-export const getLunarMonth = (year, month) => request({ url: '/api/lunar/month', data: { year, month } })
+-export const getJiri = (params) => request({ url: '/api/lunar/jiri', data: params })
++export const getLunarDate = (date) => request({ url: `/api/lunar/date?date=${date}` })
++export const getLunarMonth = (year, month) => request({ url: `/api/lunar/month?year=${year}&month=${month}` })
++export const getJiri = (params) => request({ url: `/api/lunar/jiri?type=${params.type}&startDate=${params.startDate}&endDate=${params.endDate}` })
+diff --git a/frontend/src/pages/calc/result.vue b/frontend/src/pages/calc/result.vue
+index 9841ad3..16ce8e9 100644
+--- a/frontend/src/pages/calc/result.vue
++++ b/frontend/src/pages/calc/result.vue
+@@ -1,43 +1,43 @@
+ <template>
+   <view class="result-page" v-if="record">
+     <BaseCard>
+       <view class="result-header">
+-        <view class="result-type">{{ record.type }}</view>
+-        <view class="result-score" v-if="record.score">
+-          <text class="score-number">{{ record.score }}</text>
++        <view class="result-type">{{ record.calcType }}</view>
++        <view class="result-score" v-if="record.result && record.result.score">
++          <text class="score-number">{{ record.result.score }}</text>
+           <text class="score-label">分</text>
+         </view>
+       </view>
+ 
+-      <view class="result-summary" v-if="record.summary">
+-        {{ record.summary }}
++      <view class="result-summary" v-if="record.result && record.result.summary">
++        {{ record.result.summary }}
+       </view>
+ 
+-      <ResultSection v-if="record.sections && record.sections.length" v-for="(section, index) in record.sections" :key="index" :title="section.title">
++      <ResultSection v-if="record.result && record.result.sections && record.result.sections.length" v-for="(section, index) in record.result.sections" :key="index" :title="section.title">
+         <view class="section-content">{{ section.content }}</view>
+       </ResultSection>
+ 
+-      <ResultSection v-if="record.suggestions && record.suggestions.length" title="建议">
++      <ResultSection v-if="record.result && record.result.suggestions && record.result.suggestions.length" title="建议">
+         <view class="suggestions">
+-          <view v-for="(suggestion, index) in record.suggestions" :key="index" class="suggestion-item">
++          <view v-for="(suggestion, index) in record.result.suggestions" :key="index" class="suggestion-item">
+             • {{ suggestion }}
+           </view>
+         </view>
+       </ResultSection>
+ 
+-      <ResultSection v-if="record.luckyTips" title="开运贴士">
+-        <view class="lucky-tips">{{ record.luckyTips }}</view>
++      <ResultSection v-if="record.result && record.result.luckyTips" title="开运贴士">
++        <view class="lucky-tips">{{ record.result.luckyTips }}</view>
+       </ResultSection>
+ 
+-      <view class="disclaimer">
+-        测算结果仅供参考，请勿过度迷信
++      <view class="disclaimer" v-if="record.result && record.result.disclaimer">
++        {{ record.result.disclaimer }}
+       </view>
+ 
+       <view class="actions">
+         <BaseButton @click="toggleFavorite" :style="{ background: isFavorited ? '#D4AF37' : '#8B4513' }">
+           {{ isFavorited ? '❤️ 已收藏' : '🤍 收藏' }}
+         </BaseButton>
+         <BaseButton @click="handleShare" style="margin-top: 16rpx; background: #666;">
+           📤 分享
+         </BaseButton>
+       </view>
+@@ -76,35 +76,35 @@ const loadRecord = async () => {
+     uni.showToast({ title: '加载失败', icon: 'none' })
+   } finally {
+     loading.value = false
+   }
+ }
+ 
+ const checkFavorite = async () => {
+   try {
+     const favorites = await listFavorites()
+     if (favorites && favorites.length) {
+-      isFavorited.value = favorites.some(f => f.recordId === recordId)
++      isFavorited.value = favorites.some(f => f.recordId === record.value.id)
+     }
+   } catch (e) {
+     // ignore
+   }
+ }
+ 
+ const toggleFavorite = async () => {
+   try {
+     if (isFavorited.value) {
+-      await removeFavoriteByRecord(recordId)
++      await removeFavoriteByRecord(record.value.id)
+       isFavorited.value = false
+       uni.showToast({ title: '已取消收藏', icon: 'success' })
+     } else {
+-      await addFavorite({ recordId })
++      await addFavorite({ recordId: record.value.id })
+       isFavorited.value = true
+       uni.showToast({ title: '收藏成功', icon: 'success' })
+     }
+   } catch (e) {
+     uni.showToast({ title: '操作失败', icon: 'none' })
+   }
+ }
+ 
+ const handleShare = () => {
+   uni.showToast({ title: '分享功能将在后续版本接入', icon: 'none' })
+diff --git a/frontend/src/pages/profile/favorites.vue b/frontend/src/pages/profile/favorites.vue
+index 4b2cf4c..6290d00 100644
+--- a/frontend/src/pages/profile/favorites.vue
++++ b/frontend/src/pages/profile/favorites.vue
+@@ -5,24 +5,24 @@
+     <EmptyState v-else-if="!favorites.length" icon="❤️" text="暂无收藏" />
+ 
+     <view v-else class="favorite-list">
+       <view
+         v-for="favorite in favorites"
+         :key="favorite.id"
+         class="favorite-item"
+       >
+         <view class="favorite-content" @click="goToResult(favorite.recordId)">
+           <view class="favorite-header">
+-            <view class="favorite-type">{{ favorite.recordType }}</view>
++            <view class="favorite-type">{{ favorite.calcType }}</view>
+             <view class="favorite-date">{{ formatDate(favorite.createdAt) }}</view>
+           </view>
+-          <view class="favorite-summary" v-if="favorite.recordSummary">{{ favorite.recordSummary }}</view>
++          <view class="favorite-summary" v-if="favorite.summary">{{ favorite.summary }}</view>
+         </view>
+         <view class="favorite-action" @click.stop="removeFavoriteItem(favorite.id)">
+           ❌
+         </view>
+       </view>
+     </view>
+   </view>
+ </template>
+ 
+ <script setup>
