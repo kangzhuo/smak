@@ -2,14 +2,25 @@
   "pages": [
     { "path": "pages/home/index", "style": { "navigationBarTitleText": "AI算命" } },
     { "path": "pages/auth/login", "style": { "navigationBarTitleText": "登录" } },
-    { "path": "pages/auth/register", "style": { "navigationBarTitleText": "注册" } }
+    { "path": "pages/auth/register", "style": { "navigationBarTitleText": "注册" } },
+    { "path": "pages/calc/bazi", "style": { "navigationBarTitleText": "八字测算" } },
+    { "path": "pages/calc/constellation", "style": { "navigationBarTitleText": "星座运势" } },
+    { "path": "pages/calc/tarot", "style": { "navigationBarTitleText": "塔罗占卜" } },
+    { "path": "pages/calc/name", "style": { "navigationBarTitleText": "姓名分析" } },
+    { "path": "pages/calc/zodiac", "style": { "navigationBarTitleText": "生肖运势" } },
+    { "path": "pages/calc/character", "style": { "navigationBarTitleText": "测字功能" } },
+    { "path": "pages/calc/result", "style": { "navigationBarTitleText": "测算结果" } },
+    { "path": "pages/profile/history", "style": { "navigationBarTitleText": "测算历史" } },
+    { "path": "pages/profile/favorites", "style": { "navigationBarTitleText": "我的收藏" } }
   ],
   "tabBar": {
     "color": "#8B7355",
     "selectedColor": "#8B4513",
     "backgroundColor": "#FFF8DC",
     "list": [
-      { "pagePath": "pages/home/index", "text": "首页" }
+      { "pagePath": "pages/home/index", "text": "首页" },
+      { "pagePath": "pages/profile/history", "text": "历史" },
+      { "pagePath": "pages/profile/favorites", "text": "收藏" }
     ]
   }
 }

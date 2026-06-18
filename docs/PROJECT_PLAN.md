@@ -31,7 +31,7 @@
 | T-008 | completed | 问答 | 实现 AI 问答 Mock 闭环和问答历史 | 已创建所有代码文件；因环境问题（Java版本过低、Maven未安装）未完成测试 | 依赖 T-004 |
 | T-009 | completed | 前端基础 | 实现 UniApp 基础结构、主题、请求封装和登录态 | 已创建所有前端基础文件（theme、validators、request、API modules、stores、基础组件）；构建因 UniApp 依赖与 Node.js v24 不兼容失败 | 依赖 T-001、T-004 |
 | T-009 | completed | 前端基础 | 实现 UniApp 基础结构、主题、请求封装和登录态 | 已创建所有前端基础文件（theme、validators、request、API modules、stores、基础组件）；构建因 UniApp 依赖与 Node.js v24 不兼容失败 | 依赖 T-001、T-004 |
-| T-010 | pending | 前端业务 | 实现登录注册、首页、六类测算、结果页、历史和收藏 | 未开始 | 依赖 T-009、T-005、T-006 |
+| T-010 | completed | 前端业务 | 实现登录注册、首页、六类测算、结果页、历史和收藏 | 已完成所有页面创建；构建因 UniApp 与 Node.js v24 不兼容失败 | 依赖 T-009、T-005、T-006 |
 | T-011 | pending | 前端扩展 | 实现黄历、问答、个人中心和设置 | 未开始 | 依赖 T-009、T-007、T-008 |
 | T-012 | pending | 验收交付 | 完成 Docker 联调、端到端验收、README 和交接说明 | 未开始 | 依赖 T-001 至 T-011 |
 
@@ -55,6 +55,7 @@
 | T-007 | 2026-06-17 | 实现黄历月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 已创建所有代码文件；因环境问题（Java版本过低、Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
 | T-008 | 2026-06-17 | 实现 AI 问答 Mock 闭环和问答历史 | 已创建 Chat DTO、ChatService、ChatController、ChatServiceTest，扩展 AiServiceAdapter 和 MockAiServiceAdapter；因环境问题（Java版本过低、Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
 | T-009 | 2026-06-18 | 实现前端基础（主题、请求层、API模块、Stores、验证器、基础组件） | 已创建所有前端基础文件；依赖安装成功但构建因 UniApp 与 Node.js v24 不兼容失败 | 当前目录不是 git 仓库，未提交 commit |
+| T-010 | 2026-06-18 | 实现前端业务（登录注册、首页、六类测算、结果页、历史和收藏） | 已创建所有页面；构建因 UniApp 与 Node.js v24 不兼容失败 | 当前目录不是 git 仓库，未提交 commit |
 
 ## 新增任务
 
