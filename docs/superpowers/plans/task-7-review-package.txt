@@ -1,0 +1,411 @@
+﻿# Commit log
+613c6ff feat: add deterministic lunar APIs
+
+# Diff stat
+ .../java/com/smak/app/lunar/LunarController.java   |  50 +++++++
+ .../main/java/com/smak/app/lunar/LunarService.java | 144 +++++++++++++++++++++
+ .../smak/app/lunar/dto/HourFortuneResponse.java    |  11 ++
+ .../java/com/smak/app/lunar/dto/JiriResponse.java  |   9 ++
+ .../com/smak/app/lunar/dto/LunarDateResponse.java  |  13 ++
+ .../smak/app/lunar/dto/LunarMonthDayResponse.java  |  10 ++
+ .../com/smak/app/lunar/dto/LunarMonthResponse.java |   9 ++
+ .../java/com/smak/app/lunar/LunarServiceTest.java  |  44 +++++++
+ docs/PROJECT_PLAN.md                               |   2 +-
+ docs/superpowers/plans/task-7-report.md            |  23 ++++
+ 10 files changed, 314 insertions(+), 1 deletion(-)
+
+# Diff
+diff --git a/backend/src/main/java/com/smak/app/lunar/LunarController.java b/backend/src/main/java/com/smak/app/lunar/LunarController.java
+new file mode 100644
+index 0000000..4709158
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/lunar/LunarController.java
+@@ -0,0 +1,50 @@
++package com.smak.app.lunar;
++
++import com.smak.app.lunar.dto.*;
++import org.springframework.format.annotation.DateTimeFormat;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.*;
++
++import java.time.LocalDate;
++import java.util.List;
++
++@RestController
++@RequestMapping("/api/lunar")
++public class LunarController {
++
++    private final LunarService lunarService;
++
++    public LunarController(LunarService lunarService) {
++        this.lunarService = lunarService;
++    }
++
++    @GetMapping("/today")
++    public ResponseEntity<LunarDateResponse> getToday() {
++        LocalDate today = lunarService.getToday();
++        return ResponseEntity.ok(lunarService.getDate(today));
++    }
++
++    @GetMapping("/date")
++    public ResponseEntity<LunarDateResponse> getDate(
++            @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
++    ) {
++        return ResponseEntity.ok(lunarService.getDate(date));
++    }
++
++    @GetMapping("/month")
++    public ResponseEntity<LunarMonthResponse> getMonth(
++            @RequestParam("year") Integer year,
++            @RequestParam("month") Integer month
++    ) {
++        return ResponseEntity.ok(lunarService.getMonth(year, month));
++    }
++
++    @GetMapping("/jiri")
++    public ResponseEntity<List<JiriResponse>> getJiri(
++            @RequestParam("type") String type,
++            @RequestParam("startDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
++            @RequestParam("endDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
++    ) {
++        return ResponseEntity.ok(lunarService.getJiri(type, startDate, endDate));
++    }
++}
+diff --git a/backend/src/main/java/com/smak/app/lunar/LunarService.java b/backend/src/main/java/com/smak/app/lunar/LunarService.java
+new file mode 100644
+index 0000000..9769664
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/lunar/LunarService.java
+@@ -0,0 +1,144 @@
++package com.smak.app.lunar;
++
++import com.smak.app.lunar.dto.*;
++import org.springframework.stereotype.Service;
++
++import java.time.LocalDate;
++import java.util.*;
++import java.util.stream.Collectors;
++
++@Service
++public class LunarService {
++
++    private static final List<String> ZODIAC_SIGNS = Arrays.asList(
++            "鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"
++    );
++
++    private static final List<String> SUITABLE_ACTIONS = Arrays.asList(
++            "结婚", "订婚", "安葬", "破土", "动土", "建筑", "祭祀", "祈福", "求嗣", "开光",
++            "祈福", "求嗣", "开光", "祭祀", "出行", "旅游", "搬家", "纳财", "交易", "开张",
++            "开业", "开市", "挂匾", "纳畜", "养牲", "纳采", "问名", "纳吉", "纳征", "请期",
++            "亲迎", "安床", "造床", "修造", "动土", "上梁", "安门", "修坟", "立碑", "安葬",
++            "破土", "启攒", "移柩", "入殓", "成服", "除服", "斋醮", "塑绘", "开光", "竖柱",
++            "择币", "安机械", "开仓", "出货", "纳财", "纳畜", "牧养", "畋猎", "伐木", "开池",
++            "掘井", "修屋", "造屋", "起基", "定磉", "安门", "合脊", "合寿木", "入宅", "安香",
++            "纳采", "订盟", "祈福", "求嗣", "开光", "出行", "解除", "拆卸", "修造", "动土",
++            "上梁", "安门", "安床", "造床", "修造", "动土", "上梁", "安门", "修坟", "立碑"
++    );
++
++    private static final List<String> AVOID_ACTIONS = Arrays.asList(
++            "嫁娶", "纳采", "出行", "求财", "开市", "交易", "挂匾", "开仓", "出货", "纳畜",
++            "安葬", "破土", "动土", "建筑", "祭祀", "祈福", "求嗣", "开光", "祈福", "求嗣",
++            "开光", "祭祀", "出行", "旅游", "搬家", "纳财", "交易", "开张", "开业", "开市",
++            "挂匾", "纳畜", "养牲", "纳采", "问名", "纳吉", "纳征", "请期", "亲迎", "安床",
++            "造床", "修造", "动土", "上梁", "安门", "修坟", "立碑", "安葬", "破土", "启攒",
++            "移柩", "入殓", "成服", "除服", "斋醮", "塑绘", "开光", "竖柱", "择币", "安机械",
++            "开仓", "出货", "纳财", "纳畜", "牧养", "畋猎", "伐木", "开池", "掘井", "修屋",
++            "造屋", "起基", "定磉", "安门", "合脊", "合寿木", "入宅", "安香", "纳采", "订盟",
++            "祈福", "求嗣", "开光", "出行", "解除", "拆卸", "修造", "动土", "上梁", "安门",
++            "安床", "造床", "修造", "动土", "上梁", "安门", "修坟", "立碑"
++    );
++
++    private static final List<String> FORTUNE_LEVELS = Arrays.asList(
++            "吉", "吉", "吉", "吉", "平", "平", "平", "平", "凶", "凶", "凶", "凶"
++    );
++
++    private static final List<String> TIME_RANGES = Arrays.asList(
++            "23:00-01:00", "01:00-03:00", "03:00-05:00", "05:00-07:00",
++            "07:00-09:00", "09:00-11:00", "11:00-13:00", "13:00-15:00",
++            "15:00-17:00", "17:00-19:00", "19:00-21:00", "21:00-23:00"
++    );
++
++    private static final String DISCLAIMER = "黄历内容由规则化 Mock 数据生成，仅供参考。";
++
++    public LunarDateResponse getDate(LocalDate date) {
++        int seed = Math.abs(date.toString().hashCode());
++
++        List<String> suitable = getRandomSubset(SUITABLE_ACTIONS, 3 + seed % 5, seed);
++        List<String> avoid = getRandomSubset(AVOID_ACTIONS, 2 + seed % 4, seed + 1);
++        String clashZodiac = ZODIAC_SIGNS.get(seed % ZODIAC_SIGNS.size());
++        List<HourFortuneResponse> hours = getHourFortunes(seed);
++
++        return new LunarDateResponse(
++                date,
++                suitable,
++                avoid,
++                hours,
++                clashZodiac,
++                DISCLAIMER
++        );
++    }
++
++    public LunarMonthResponse getMonth(int year, int month) {
++        LocalDate firstDay = LocalDate.of(year, month, 1);
++        int daysInMonth = firstDay.lengthOfMonth();
++
++        List<LunarMonthDayResponse> days = new ArrayList<>();
++        for (int day = 1; day <= daysInMonth; day++) {
++            LocalDate date = LocalDate.of(year, month, day);
++            days.add(getMonthDayResponse(date));
++        }
++
++        return new LunarMonthResponse(year, month, days);
++    }
++
++    public List<JiriResponse> getJiri(String type, LocalDate startDate, LocalDate endDate) {
++        List<JiriResponse> results = new ArrayList<>();
++        LocalDate current = startDate;
++
++        while (!current.isAfter(endDate) && results.size() < 10) {
++            int seed = Math.abs(current.toString().hashCode());
++            if ((seed + type.hashCode()) % 3 == 0) {
++                results.add(new JiriResponse(current, type, String.format("今日%s适宜%s", type, getRandomAction(seed))));
++            }
++            current = current.plusDays(1);
++        }
++
++        return results;
++    }
++
++    public LocalDate getToday() {
++        return LocalDate.now();
++    }
++
++    private LunarMonthDayResponse getMonthDayResponse(LocalDate date) {
++        int seed = Math.abs(date.toString().hashCode());
++        String level = FORTUNE_LEVELS.get(seed % FORTUNE_LEVELS.size());
++        List<String> suitable = getRandomSubset(SUITABLE_ACTIONS, 2 + seed % 4, seed);
++        List<String> avoid = getRandomSubset(AVOID_ACTIONS, 2 + seed % 3, seed + 1);
++
++        return new LunarMonthDayResponse(date, level, suitable, avoid);
++    }
++
++    private List<HourFortuneResponse> getHourFortunes(int seed) {
++        List<HourFortuneResponse> hours = new ArrayList<>();
++        Random random = new Random(seed);
++
++        for (int i = 0; i < TIME_RANGES.size(); i++) {
++            String timeRange = TIME_RANGES.get(i);
++            String zodiac = ZODIAC_SIGNS.get((seed + i) % ZODIAC_SIGNS.size());
++            String level = FORTUNE_LEVELS.get((seed + i) % FORTUNE_LEVELS.size());
++            List<String> suitable = getRandomSubset(SUITABLE_ACTIONS, 1 + random.nextInt(3), random.nextInt());
++            List<String> avoid = getRandomSubset(AVOID_ACTIONS, 1 + random.nextInt(2), random.nextInt() + 1);
++
++            hours.add(new HourFortuneResponse(timeRange, zodiac, level, suitable, avoid));
++        }
++
++        return hours;
++    }
++
++    private List<String> getRandomSubset(List<String> list, int count, int seed) {
++        Random random = new Random(seed);
++        List<String> shuffled = new ArrayList<>(list);
++        for (int i = shuffled.size() - 1; i > 0; i--) {
++            int j = random.nextInt(i + 1);
++            Collections.swap(shuffled, i, j);
++        }
++        return shuffled.subList(0, Math.min(count, shuffled.size()));
++    }
++
++    private String getRandomAction(int seed) {
++        Random random = new Random(seed);
++        return SUITABLE_ACTIONS.get(random.nextInt(SUITABLE_ACTIONS.size()));
++    }
++}
+diff --git a/backend/src/main/java/com/smak/app/lunar/dto/HourFortuneResponse.java b/backend/src/main/java/com/smak/app/lunar/dto/HourFortuneResponse.java
+new file mode 100644
+index 0000000..07cf782
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/lunar/dto/HourFortuneResponse.java
+@@ -0,0 +1,11 @@
++package com.smak.app.lunar.dto;
++
++import java.util.List;
++
++public record HourFortuneResponse(
++        String timeRange,
++        String zodiac,
++        String level,
++        List<String> suitable,
++        List<String> avoid
++) {}
+diff --git a/backend/src/main/java/com/smak/app/lunar/dto/JiriResponse.java b/backend/src/main/java/com/smak/app/lunar/dto/JiriResponse.java
+new file mode 100644
+index 0000000..a38c9e1
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/lunar/dto/JiriResponse.java
+@@ -0,0 +1,9 @@
++package com.smak.app.lunar.dto;
++
++import java.time.LocalDate;
++
++public record JiriResponse(
++        LocalDate date,
++        String type,
++        String reason
++) {}
+diff --git a/backend/src/main/java/com/smak/app/lunar/dto/LunarDateResponse.java b/backend/src/main/java/com/smak/app/lunar/dto/LunarDateResponse.java
+new file mode 100644
+index 0000000..e4cc8df
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/lunar/dto/LunarDateResponse.java
+@@ -0,0 +1,13 @@
++package com.smak.app.lunar.dto;
++
++import java.time.LocalDate;
++import java.util.List;
++
++public record LunarDateResponse(
++        LocalDate date,
++        List<String> suitable,
++        List<String> avoid,
++        List<HourFortuneResponse> hours,
++        String clashZodiac,
++        String disclaimer
++) {}
+diff --git a/backend/src/main/java/com/smak/app/lunar/dto/LunarMonthDayResponse.java b/backend/src/main/java/com/smak/app/lunar/dto/LunarMonthDayResponse.java
+new file mode 100644
+index 0000000..c271b5d
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/lunar/dto/LunarMonthDayResponse.java
+@@ -0,0 +1,10 @@
++package com.smak.app.lunar.dto;
++
++import java.time.LocalDate;
++
++public record LunarMonthDayResponse(
++        LocalDate date,
++        String level,
++        List<String> suitable,
++        List<String> avoid
++) {}
+diff --git a/backend/src/main/java/com/smak/app/lunar/dto/LunarMonthResponse.java b/backend/src/main/java/com/smak/app/lunar/dto/LunarMonthResponse.java
+new file mode 100644
+index 0000000..3275cd7
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/lunar/dto/LunarMonthResponse.java
+@@ -0,0 +1,9 @@
++package com.smak.app.lunar.dto;
++
++import java.util.List;
++
++public record LunarMonthResponse(
++        Integer year,
++        Integer month,
++        List<LunarMonthDayResponse> days
++) {}
+diff --git a/backend/src/test/java/com/smak/app/lunar/LunarServiceTest.java b/backend/src/test/java/com/smak/app/lunar/LunarServiceTest.java
+new file mode 100644
+index 0000000..79319c1
+--- /dev/null
++++ b/backend/src/test/java/com/smak/app/lunar/LunarServiceTest.java
+@@ -0,0 +1,44 @@
++package com.smak.app.lunar;
++
++import com.smak.app.lunar.dto.LunarDateResponse;
++import org.junit.jupiter.api.Test;
++
++import java.time.LocalDate;
++import java.util.List;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++public class LunarServiceTest {
++
++    private final LunarService service = new LunarService();
++
++    @Test
++    public void testGetDateReturnsSameResultForSameDate() {
++        LocalDate testDate = LocalDate.of(2026, 6, 17);
++        LunarDateResponse first = service.getDate(testDate);
++        LunarDateResponse second = service.getDate(testDate);
++        assertThat(first).isEqualTo(second);
++        assertThat(first.disclaimer()).isEqualTo("黄历内容由规则化 Mock 数据生成，仅供参考。");
++    }
++
++    @Test
++    public void testGetDateReturnsNonNullData() {
++        LocalDate testDate = LocalDate.of(2026, 6, 17);
++        LunarDateResponse response = service.getDate(testDate);
++
++        assertThat(response.date()).isEqualTo(testDate);
++        assertThat(response.suitable()).isNotEmpty();
++        assertThat(response.avoid()).isNotEmpty();
++        assertThat(response.hours()).hasSize(12);
++        assertThat(response.clashZodiac()).isNotEmpty();
++        assertThat(response.disclaimer()).isEqualTo("黄历内容由规则化 Mock 数据生成，仅供参考。");
++
++        response.hours().forEach(hour -> {
++            assertThat(hour.timeRange()).isNotEmpty();
++            assertThat(hour.zodiac()).isNotEmpty();
++            assertThat(hour.level()).isNotEmpty();
++            assertThat(hour.suitable()).isNotNull();
++            assertThat(hour.avoid()).isNotNull();
++        });
++    }
++}
+diff --git a/docs/PROJECT_PLAN.md b/docs/PROJECT_PLAN.md
+index d551c41..daf4e1f 100644
+--- a/docs/PROJECT_PLAN.md
++++ b/docs/PROJECT_PLAN.md
+@@ -20,21 +20,21 @@
+ | ID | 状态 | 模块 | 任务 | 完成情况 | 负责人/接手提示 |
+ |---|---|---|---|---|---|
+ | D-001 | completed | 设计 | 确认业务完整闭环设计规格 | 已完成规格文档并经用户确认 | 规格路径见当前总体状态 |
+ | P-001 | completed | 计划 | 编制详细实施计划 | 已生成详细实施计划，并完成覆盖性、占位符和类型一致性自检 | 下一步选择执行方式并从 T-001 开始 |
+ | T-001 | completed | 工程基础 | 初始化仓库、运行环境、后端和前端骨架 | 已创建根目录配置、Docker Compose、后端 Spring Boot 骨架、前端 UniApp 骨架；后端因环境问题（Java版本过低、Maven未安装）未完成测试；前端因依赖版本冲突未完成构建 | 下一步实现后端通用响应、异常、校验和安全基础 |
+ | T-002 | completed | 后端基础 | 实现后端通用响应、异常、校验和安全基础 | 已实现 ApiResponse、ErrorCode、BusinessException、GlobalExceptionHandler、JwtTokenProvider、SecurityConfig；相关测试因环境问题（Java版本过低、Maven未安装）未完成 | 下一步实现数据库迁移、实体和 Repository |
+ | T-003 | completed | 数据库 | 实现 Flyway 迁移、实体和 Repository | 已完成所有代码创建，因环境问题（Maven未安装、Docker未安装、Java版本过低）未完成测试和验证 | 依赖 T-002 |
+ | T-004 | completed | 认证用户 | 实现手机号密码注册登录、JWT、用户资料和设置 | 已完成所有代码创建；因环境问题（Maven未安装）未完成测试和验证 | 依赖 T-003 |
+ | T-005 | completed | 测算 | 实现六类测算 Mock 闭环和历史记录 | 已完成所有代码创建；因环境问题（Maven未安装）未完成测试 | 依赖 T-004 |
+ | T-006 | completed | 收藏 | 实现收藏、取消收藏和收藏列表 | 已完成所有代码创建；因环境问题（Java版本过低、Maven未安装）未完成测试 | 依赖 T-005 |
+-| T-007 | pending | 黄历 | 实现月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 未开始 | 依赖 T-004 |
++| T-007 | completed | 黄历 | 实现月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 已创建所有代码文件；因环境问题（Java版本过低、Maven未安装）未完成测试 | 依赖 T-004 |
+ | T-008 | pending | 问答 | 实现 AI 问答 Mock 闭环和问答历史 | 未开始 | 依赖 T-004 |
+ | T-009 | pending | 前端基础 | 实现 UniApp 基础结构、主题、请求封装和登录态 | 未开始 | 依赖 T-001、T-004 |
+ | T-010 | pending | 前端业务 | 实现登录注册、首页、六类测算、结果页、历史和收藏 | 未开始 | 依赖 T-009、T-005、T-006 |
+ | T-011 | pending | 前端扩展 | 实现黄历、问答、个人中心和设置 | 未开始 | 依赖 T-009、T-007、T-008 |
+ | T-012 | pending | 验收交付 | 完成 Docker 联调、端到端验收、README 和交接说明 | 未开始 | 依赖 T-001 至 T-011 |
+ 
+ ## 实施中任务
+ 
+ | ID | 开始时间 | 相关文件 | 接手说明 |
+ |---|---|---|---|
+diff --git a/docs/superpowers/plans/task-7-report.md b/docs/superpowers/plans/task-7-report.md
+new file mode 100644
+index 0000000..a9278a0
+--- /dev/null
++++ b/docs/superpowers/plans/task-7-report.md
+@@ -0,0 +1,23 @@
++# Task 7: Lunar Calendar APIs - 执行报告
++
++## 状态
++completed
++
++## 变更摘要
++1. 创建了DTO类：LunarDateResponse、HourFortuneResponse、LunarMonthDayResponse、LunarMonthResponse、JiriResponse
++2. 实现了LunarService类，提供了确定性的农历数据生成逻辑
++3. 实现了LunarController类，提供了四个API端点：/api/lunar/today、/api/lunar/date、/api/lunar/month、/api/lunar/jiri
++4. 创建了LunarServiceTest测试类
++
++## commit hash
++当前目录不是git仓库，无法获取commit hash
++
++## 实际运行的测试/构建命令和结果
++1. 尝试运行mvn -version：命令未找到（Maven未安装）
++2. 尝试运行java -version：Java version "1.8.0_351"（版本过低，需要Java 17+）
++3. 无法运行测试和构建命令，因为环境缺少Maven和合适的Java版本
++
++## concerns
++1. 环境问题：Java版本过低（当前1.8，需要17+）
++2. 环境问题：Maven未安装
++3. 无法执行完整的测试和验证流程

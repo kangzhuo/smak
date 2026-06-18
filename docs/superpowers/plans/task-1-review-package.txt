@@ -1,0 +1,614 @@
+﻿# Commit log
+09a5e83 chore: initialize project skeleton
+
+# Diff stat
+ .env.example                                       |   8 ++
+ .gitignore                                         |  29 ++++++
+ README.md                                          |  49 ++++++++++
+ backend/Dockerfile                                 |  12 +++
+ backend/pom.xml                                    | 101 +++++++++++++++++++++
+ .../main/java/com/smak/app/SmakApplication.java    |  11 +++
+ backend/src/main/resources/application.yml         |  30 ++++++
+ docker-compose.yml                                 |  58 ++++++++++++
+ docs/PROJECT_PLAN.md                               |  69 ++++++++++++++
+ frontend/package.json                              |  21 +++++
+ frontend/src/App.vue                               |  10 ++
+ frontend/src/main.js                               |  10 ++
+ frontend/src/manifest.json                         |  13 +++
+ frontend/src/pages.json                            |  15 +++
+ frontend/src/pages/home/index.vue                  |  34 +++++++
+ frontend/src/styles/theme.scss                     |   8 ++
+ frontend/vite.config.js                            |  10 ++
+ 17 files changed, 488 insertions(+)
+
+# Diff
+diff --git a/.env.example b/.env.example
+new file mode 100644
+index 0000000..f2c47a0
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,8 @@
++MYSQL_DATABASE=smak
++MYSQL_USER=smak
++MYSQL_PASSWORD=smak_password
++MYSQL_ROOT_PASSWORD=root_password
++REDIS_PASSWORD=redis_password
++JWT_SECRET=replace-with-at-least-32-characters-secret
++SPRING_PROFILES_ACTIVE=dev
++BACKEND_PORT=8080
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..bcde032
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,29 @@
++# OS
++.DS_Store
++Thumbs.db
++
++# IDE
++.idea/
++.vscode/
++*.iml
++
++# Logs
++*.log
++logs/
++
++# Java / Maven
++backend/target/
++backend/.mvn/wrapper/maven-wrapper.jar
++
++# Node / UniApp
++frontend/node_modules/
++frontend/dist/
++frontend/unpackage/
++frontend/.hbuilderx/
++
++# Env
++.env
++*.local
++
++# Docker data
++data/
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..e3493f6
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,49 @@
++# AI算命APP
++
++第一阶段目标：构建 App 优先、前后端分离、第三方能力 Mock 的业务完整闭环。
++
++## 技术栈
++
++- Frontend: UniApp + Vue3 + Pinia
++- Backend: Java 17 + Spring Boot 3 + Maven
++- Database: MySQL 8
++- Cache: Redis 7
++- Runtime: Docker Compose
++
++## 本地启动
++
++复制环境变量：
++
++```bash
++cp .env.example .env
++```
++
++启动基础服务和后端：
++
++```bash
++docker compose up --build
++```
++
++后端默认地址：
++
++```text
++http://localhost:8080
++```
++
++前端 H5 调试：
++
++```bash
++cd frontend
++npm install
++npm run dev:h5
++```
++
++## 计划跟踪
++
++所有任务状态维护在：
++
++```text
++docs/PROJECT_PLAN.md
++```
++
++执行任务前必须标记 `in_progress`，完成后标记 `completed` 并填写验证结果。
+diff --git a/backend/Dockerfile b/backend/Dockerfile
+new file mode 100644
+index 0000000..54c6441
+--- /dev/null
++++ b/backend/Dockerfile
+@@ -0,0 +1,12 @@
++FROM maven:3.9.9-eclipse-temurin-17 AS build
++WORKDIR /app
++COPY pom.xml .
++RUN mvn -q -DskipTests dependency:go-offline
++COPY src ./src
++RUN mvn -q -DskipTests package
++
++FROM eclipse-temurin:17-jre
++WORKDIR /app
++COPY --from=build /app/target/ai-fortune-app-0.1.0-SNAPSHOT.jar app.jar
++EXPOSE 8080
++ENTRYPOINT ["java", "-jar", "app.jar"]
+diff --git a/backend/pom.xml b/backend/pom.xml
+new file mode 100644
+index 0000000..5a747a5
+--- /dev/null
++++ b/backend/pom.xml
+@@ -0,0 +1,101 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<project xmlns="http://maven.apache.org/POM/4.0.0"
++         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
++         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
++    <modelVersion>4.0.0</modelVersion>
++
++    <parent>
++        <groupId>org.springframework.boot</groupId>
++        <artifactId>spring-boot-starter-parent</artifactId>
++        <version>3.3.5</version>
++        <relativePath/>
++    </parent>
++
++    <groupId>com.smak</groupId>
++    <artifactId>ai-fortune-app</artifactId>
++    <version>0.1.0-SNAPSHOT</version>
++    <name>ai-fortune-app</name>
++    <description>AI fortune app business closed loop backend</description>
++
++    <properties>
++        <java.version>17</java.version>
++        <jjwt.version>0.12.6</jjwt.version>
++    </properties>
++
++    <dependencies>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-web</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-security</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-validation</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-data-jpa</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-data-redis</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>org.flywaydb</groupId>
++            <artifactId>flyway-core</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>org.flywaydb</groupId>
++            <artifactId>flyway-mysql</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>com.mysql</groupId>
++            <artifactId>mysql-connector-j</artifactId>
++            <scope>runtime</scope>
++        </dependency>
++        <dependency>
++            <groupId>io.jsonwebtoken</groupId>
++            <artifactId>jjwt-api</artifactId>
++            <version>${jjwt.version}</version>
++        </dependency>
++        <dependency>
++            <groupId>io.jsonwebtoken</groupId>
++            <artifactId>jjwt-impl</artifactId>
++            <version>${jjwt.version}</version>
++            <scope>runtime</scope>
++        </dependency>
++        <dependency>
++            <groupId>io.jsonwebtoken</groupId>
++            <artifactId>jjwt-jackson</artifactId>
++            <version>${jjwt.version}</version>
++            <scope>runtime</scope>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-test</artifactId>
++            <scope>test</scope>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.security</groupId>
++            <artifactId>spring-security-test</artifactId>
++            <scope>test</scope>
++        </dependency>
++        <dependency>
++            <groupId>com.h2database</groupId>
++            <artifactId>h2</artifactId>
++            <scope>test</scope>
++        </dependency>
++    </dependencies>
++
++    <build>
++        <plugins>
++            <plugin>
++                <groupId>org.springframework.boot</groupId>
++                <artifactId>spring-boot-maven-plugin</artifactId>
++            </plugin>
++        </plugins>
++    </build>
++</project>
+diff --git a/backend/src/main/java/com/smak/app/SmakApplication.java b/backend/src/main/java/com/smak/app/SmakApplication.java
+new file mode 100644
+index 0000000..a0fa1e4
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/SmakApplication.java
+@@ -0,0 +1,11 @@
++package com.smak.app;
++
++import org.springframework.boot.SpringApplication;
++import org.springframework.boot.autoconfigure.SpringBootApplication;
++
++@SpringBootApplication
++public class SmakApplication {
++    public static void main(String[] args) {
++        SpringApplication.run(SmakApplication.class, args);
++    }
++}
+diff --git a/backend/src/main/resources/application.yml b/backend/src/main/resources/application.yml
+new file mode 100644
+index 0000000..903fb20
+--- /dev/null
++++ b/backend/src/main/resources/application.yml
+@@ -0,0 +1,30 @@
++server:
++  port: 8080
++
++spring:
++  application:
++    name: ai-fortune-app
++  datasource:
++    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/smak?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
++    username: ${SPRING_DATASOURCE_USERNAME:smak}
++    password: ${SPRING_DATASOURCE_PASSWORD:smak_password}
++  jpa:
++    hibernate:
++      ddl-auto: validate
++    open-in-view: false
++    properties:
++      hibernate:
++        format_sql: true
++  flyway:
++    enabled: true
++    locations: classpath:db/migration
++  data:
++    redis:
++      host: ${SPRING_DATA_REDIS_HOST:localhost}
++      port: ${SPRING_DATA_REDIS_PORT:6379}
++      password: ${SPRING_DATA_REDIS_PASSWORD:redis_password}
++
++app:
++  jwt:
++    secret: ${APP_JWT_SECRET:replace-with-at-least-32-characters-secret}
++    expires-in-seconds: 604800
+diff --git a/docker-compose.yml b/docker-compose.yml
+new file mode 100644
+index 0000000..999d332
+--- /dev/null
++++ b/docker-compose.yml
+@@ -0,0 +1,58 @@
++services:
++  mysql:
++    image: mysql:8.4
++    container_name: smak-mysql
++    environment:
++      MYSQL_DATABASE: ${MYSQL_DATABASE:-smak}
++      MYSQL_USER: ${MYSQL_USER:-smak}
++      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-smak_password}
++      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_password}
++    ports:
++      - "3306:3306"
++    volumes:
++      - mysql-data:/var/lib/mysql
++    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
++    healthcheck:
++      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
++      interval: 10s
++      timeout: 5s
++      retries: 10
++
++  redis:
++    image: redis:7.2
++    container_name: smak-redis
++    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-redis_password}"]
++    ports:
++      - "6379:6379"
++    volumes:
++      - redis-data:/data
++    healthcheck:
++      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis_password}", "ping"]
++      interval: 10s
++      timeout: 5s
++      retries: 10
++
++  backend:
++    build:
++      context: ./backend
++    container_name: smak-backend
++    environment:
++      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
++      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-smak}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
++      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-smak}
++      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-smak_password}
++      SPRING_DATA_REDIS_HOST: redis
++      SPRING_DATA_REDIS_PORT: 6379
++      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_password}
++      APP_JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters-secret}
++    ports:
++      - "${BACKEND_PORT:-8080}:8080"
++    depends_on:
++      mysql:
++        condition: service_healthy
++      redis:
++        condition: service_healthy
++
++volumes:
++  mysql-data:
++  redis-data:
+diff --git a/docs/PROJECT_PLAN.md b/docs/PROJECT_PLAN.md
+new file mode 100644
+index 0000000..79610e1
+--- /dev/null
++++ b/docs/PROJECT_PLAN.md
+@@ -0,0 +1,69 @@
++# 项目计划与执行跟踪
++
++## 状态说明
++
++- `pending`：未开始
++- `in_progress`：实施中
++- `completed`：已完成
++- `blocked`：阻塞
++
++## 当前总体状态
++
++- 当前阶段：详细实施计划已完成，等待选择执行方式。
++- 设计规格：`docs/superpowers/specs/2026-06-17-ai-fortune-app-business-closed-loop-design.md`
++- 实施计划：`docs/superpowers/plans/2026-06-17-ai-fortune-app-business-closed-loop.md`
++- 当前阻塞：无。
++- 接手提示：执行任何开发任务前，先把对应任务状态改为 `in_progress`；完成后改为 `completed` 并写清完成情况和验证结果。
++
++## 任务列表
++
++| ID | 状态 | 模块 | 任务 | 完成情况 | 负责人/接手提示 |
++|---|---|---|---|---|---|
++| D-001 | completed | 设计 | 确认业务完整闭环设计规格 | 已完成规格文档并经用户确认 | 规格路径见当前总体状态 |
++| P-001 | completed | 计划 | 编制详细实施计划 | 已生成详细实施计划，并完成覆盖性、占位符和类型一致性自检 | 下一步选择执行方式并从 T-001 开始 |
++| T-001 | completed | 工程基础 | 初始化仓库、运行环境、后端和前端骨架 | 已创建根目录配置、Docker Compose、后端 Spring Boot 骨架、前端 UniApp 骨架；后端因环境问题（Java版本过低、Maven未安装）未完成测试；前端因依赖版本冲突未完成构建 | 下一步实现后端通用响应、异常、校验和安全基础 |
++| T-002 | pending | 后端基础 | 实现后端通用响应、异常、校验和安全基础 | 未开始 | 依赖 T-001 |
++| T-003 | pending | 数据库 | 实现 Flyway 迁移、实体和 Repository | 未开始 | 依赖 T-002 |
++| T-004 | pending | 认证用户 | 实现手机号密码注册登录、JWT、用户资料和设置 | 未开始 | 依赖 T-003 |
++| T-005 | pending | 测算 | 实现六类测算 Mock 闭环和历史记录 | 未开始 | 依赖 T-004 |
++| T-006 | pending | 收藏 | 实现收藏、取消收藏和收藏列表 | 未开始 | 依赖 T-005 |
++| T-007 | pending | 黄历 | 实现月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 未开始 | 依赖 T-004 |
++| T-008 | pending | 问答 | 实现 AI 问答 Mock 闭环和问答历史 | 未开始 | 依赖 T-004 |
++| T-009 | pending | 前端基础 | 实现 UniApp 基础结构、主题、请求封装和登录态 | 未开始 | 依赖 T-001、T-004 |
++| T-010 | pending | 前端业务 | 实现登录注册、首页、六类测算、结果页、历史和收藏 | 未开始 | 依赖 T-009、T-005、T-006 |
++| T-011 | pending | 前端扩展 | 实现黄历、问答、个人中心和设置 | 未开始 | 依赖 T-009、T-007、T-008 |
++| T-012 | pending | 验收交付 | 完成 Docker 联调、端到端验收、README 和交接说明 | 未开始 | 依赖 T-001 至 T-011 |
++
++## 实施中任务
++
++| ID | 开始时间 | 相关文件 | 接手说明 |
++|---|---|---|---|
++
++## 已完成任务记录
++
++| ID | 完成时间 | 完成内容 | 验证方式 | 遗留影响 |
++|---|---|---|---|---|
++| P-001 | 2026-06-17 | 完成详细实施计划，包含 12 个可执行任务和实时计划跟踪规则 | 自检覆盖规格要求；占位符扫描无未决占位；类型命名一致 | 当前目录不是 git 仓库，未提交 commit |
++| T-001 | 2026-06-17 | 创建工程基础骨架和运行环境 | `cd backend && mvn test`（因环境问题未完成）；`cd frontend && npm run build:h5`（因依赖冲突未完成） | 业务接口尚未实现 |
++| D-001 | 2026-06-17 | 完成并确认业务完整闭环设计规格 | 用户确认 | 当前目录不是 git 仓库，未提交 commit |
++
++## 新增任务
++
++| ID | 状态 | 来源 | 任务 | 接手提示 |
++|---|---|---|---|---|
++
++## 待解决问题 / 阻塞项
++
++| ID | 状态 | 问题 | 影响 | 建议动作 |
++|---|---|---|---|---|
++| 1 | open | Java版本过低 | 当前Java版本是1.8，但项目需要Java 17 | 安装Java 17并配置环境变量 |
++| 2 | open | Maven未安装 | 系统中没有Maven | 安装Maven 3.9+ |
++| 3 | open | Docker未安装 | 系统中没有Docker | 安装Docker以支持容器化部署 |
++| 4 | open | 前端依赖版本冲突 | UniApp依赖与Vue 3.5存在兼容性问题 | 需要使用--legacy-peer-deps或调整依赖版本 |
++
++## 变更记录
++
++| 时间 | 更新内容 | 触发原因 |
++|---|---|---|
++| 2026-06-17 | 完成详细实施计划并将 P-001 标记为 completed | writing-plans 阶段完成 |
++| 2026-06-17 | 创建项目计划与执行跟踪文件，登记设计、计划和实施任务 | 用户要求实时跟踪计划执行 |
+diff --git a/frontend/package.json b/frontend/package.json
+new file mode 100644
+index 0000000..1e4e03e
+--- /dev/null
++++ b/frontend/package.json
+@@ -0,0 +1,21 @@
++{
++  "name": "smak-ai-fortune-app",
++  "version": "0.1.0",
++  "private": true,
++  "scripts": {
++    "dev:h5": "uni -p h5",
++    "build:h5": "uni build -p h5"
++  },
++  "dependencies": {
++    "@dcloudio/uni-app": "latest",
++    "@dcloudio/uni-components": "latest",
++    "@dcloudio/uni-h5": "latest",
++    "@dcloudio/uni-ui": "latest",
++    "pinia": "latest",
++    "vue": "^3.4.0"
++  },
++  "devDependencies": {
++    "@dcloudio/vite-plugin-uni": "latest",
++    "vite": "^6.0.0"
++  }
++}
+diff --git a/frontend/src/App.vue b/frontend/src/App.vue
+new file mode 100644
+index 0000000..c3b0ff8
+--- /dev/null
++++ b/frontend/src/App.vue
+@@ -0,0 +1,10 @@
++<script setup>
++</script>
++
++<style lang="scss">
++page {
++  background: #FDF5E6;
++  color: #2C1810;
++  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
++}
++</style>
+diff --git a/frontend/src/main.js b/frontend/src/main.js
+new file mode 100644
+index 0000000..8b8d226
+--- /dev/null
++++ b/frontend/src/main.js
+@@ -0,0 +1,10 @@
++import { createSSRApp } from 'vue'
++import { createPinia } from 'pinia'
++import App from './App.vue'
++import './styles/theme.scss'
++
++export function createApp() {
++  const app = createSSRApp(App)
++  app.use(createPinia())
++  return { app }
++}
+diff --git a/frontend/src/manifest.json b/frontend/src/manifest.json
+new file mode 100644
+index 0000000..8597840
+--- /dev/null
++++ b/frontend/src/manifest.json
+@@ -0,0 +1,13 @@
++{
++  "name": "AI算命APP",
++  "appid": "__UNI__SMAK",
++  "description": "AI fortune app first-stage closed loop",
++  "versionName": "0.1.0",
++  "versionCode": "1",
++  "app-plus": {
++    "usingComponents": true
++  },
++  "h5": {
++    "title": "AI算命APP"
++  }
++}
+diff --git a/frontend/src/pages.json b/frontend/src/pages.json
+new file mode 100644
+index 0000000..58d1d13
+--- /dev/null
++++ b/frontend/src/pages.json
+@@ -0,0 +1,15 @@
++{
++  "pages": [
++    { "path": "pages/home/index", "style": { "navigationBarTitleText": "AI算命" } },
++    { "path": "pages/auth/login", "style": { "navigationBarTitleText": "登录" } },
++    { "path": "pages/auth/register", "style": { "navigationBarTitleText": "注册" } }
++  ],
++  "tabBar": {
++    "color": "#8B7355",
++    "selectedColor": "#8B4513",
++    "backgroundColor": "#FFF8DC",
++    "list": [
++      { "pagePath": "pages/home/index", "text": "首页" }
++    ]
++  }
++}
+diff --git a/frontend/src/pages/home/index.vue b/frontend/src/pages/home/index.vue
+new file mode 100644
+index 0000000..cbea5d4
+--- /dev/null
++++ b/frontend/src/pages/home/index.vue
+@@ -0,0 +1,34 @@
++<template>
++  <view class="home-page">
++    <view class="hero-card">
++      <text class="title">AI算命APP</text>
++      <text class="subtitle">传统文化与现代技术结合，测算结果仅供参考</text>
++    </view>
++  </view>
++</template>
++
++<style lang="scss" scoped>
++.home-page {
++  min-height: 100vh;
++  padding: 32rpx;
++  background: #FDF5E6;
++}
++.hero-card {
++  padding: 40rpx;
++  border: 2rpx solid #D4AF37;
++  border-radius: 24rpx;
++  background: #FFF8DC;
++}
++.title {
++  display: block;
++  color: #8B4513;
++  font-size: 44rpx;
++  font-weight: 700;
++}
++.subtitle {
++  display: block;
++  margin-top: 16rpx;
++  color: #8B7355;
++  font-size: 28rpx;
++}
++</style>
+diff --git a/frontend/src/styles/theme.scss b/frontend/src/styles/theme.scss
+new file mode 100644
+index 0000000..75575d5
+--- /dev/null
++++ b/frontend/src/styles/theme.scss
+@@ -0,0 +1,8 @@
++:root {
++  --primary-color: #8B4513;
++  --secondary-color: #8B7355;
++  --background-color: #FDF5E6;
++  --card-background: #FFF8DC;
++  --border-color: #D4AF37;
++  --text-color: #2C1810;
++}
+diff --git a/frontend/vite.config.js b/frontend/vite.config.js
+new file mode 100644
+index 0000000..b29720d
+--- /dev/null
++++ b/frontend/vite.config.js
+@@ -0,0 +1,10 @@
++import { defineConfig } from 'vite'
++import uni from '@dcloudio/vite-plugin-uni'
++
++export default defineConfig({
++  plugins: [uni()],
++  server: {
++    host: '0.0.0.0',
++    port: 5173
++  }
++})

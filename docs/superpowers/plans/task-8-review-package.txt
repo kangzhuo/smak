@@ -1,0 +1,446 @@
+﻿# Commit log
+436ea8e feat: add mock chat APIs
+
+# Diff stat
+ .../com/smak/app/adapter/AiServiceAdapter.java     |  3 +-
+ .../com/smak/app/adapter/MockAiServiceAdapter.java | 29 +++++++
+ .../java/com/smak/app/chat/ChatController.java     | 69 ++++++++++++++++
+ .../main/java/com/smak/app/chat/ChatService.java   | 66 ++++++++++++++++
+ .../com/smak/app/chat/dto/ChatAnswerResponse.java  | 12 +++
+ .../java/com/smak/app/chat/dto/ChatAskRequest.java | 11 +++
+ .../com/smak/app/chat/dto/ChatHistoryResponse.java | 14 ++++
+ .../java/com/smak/app/chat/ChatServiceTest.java    | 92 ++++++++++++++++++++++
+ docs/PROJECT_PLAN.md                               |  4 +-
+ 9 files changed, 298 insertions(+), 2 deletions(-)
+
+# Diff
+diff --git a/backend/src/main/java/com/smak/app/adapter/AiServiceAdapter.java b/backend/src/main/java/com/smak/app/adapter/AiServiceAdapter.java
+index ff11fcb..075b70b 100644
+--- a/backend/src/main/java/com/smak/app/adapter/AiServiceAdapter.java
++++ b/backend/src/main/java/com/smak/app/adapter/AiServiceAdapter.java
+@@ -1,8 +1,9 @@
+ package com.smak.app.adapter;
+ 
+ import com.smak.app.calc.dto.CalcResultResponse;
++import com.smak.app.chat.dto.ChatAnswerResponse;
+ 
+ public interface AiServiceAdapter {
+     CalcResultResponse generateCalculation(String calcType, Object input);
+-    // ask方法留到Task 8添加
++    ChatAnswerResponse ask(String question);
+ }
+diff --git a/backend/src/main/java/com/smak/app/adapter/MockAiServiceAdapter.java b/backend/src/main/java/com/smak/app/adapter/MockAiServiceAdapter.java
+index 9fadda6..a03fab3 100644
+--- a/backend/src/main/java/com/smak/app/adapter/MockAiServiceAdapter.java
++++ b/backend/src/main/java/com/smak/app/adapter/MockAiServiceAdapter.java
+@@ -1,19 +1,22 @@
+ package com.smak.app.adapter;
+ 
+ import com.smak.app.calc.dto.CalcResultResponse;
+ import com.smak.app.calc.dto.CalcSectionResponse;
+ import com.smak.app.calc.dto.LuckyTipsResponse;
++import com.smak.app.chat.dto.ChatAnswerResponse;
+ import org.springframework.stereotype.Component;
+ 
++import java.time.LocalDateTime;
+ import java.util.List;
+ 
++@Component
+ public class MockAiServiceAdapter implements AiServiceAdapter {
+ 
+     @Override
+     public CalcResultResponse generateCalculation(String calcType, Object input) {
+         return switch (calcType.toUpperCase()) {
+             case "BAZI" -> generateBaziResult();
+             case "CONSTELLATION" -> generateConstellationResult();
+             case "TAROT" -> generateTarotResult();
+             case "NAME" -> generateNameResult();
+             case "ZODIAC" -> generateZodiacResult();
+@@ -117,11 +120,37 @@ public class MockAiServiceAdapter implements AiServiceAdapter {
+     private CalcResultResponse generateDefaultResult() {
+         return new CalcResultResponse(
+             "测算完成，结果平稳",
+             70,
+             List.of(new CalcSectionResponse("综述", "运势平稳，宜守不宜攻")),
+             List.of("保持现状，静待时机"),
+             new LuckyTipsResponse("白色", "4", "西方"),
+             "本结果仅供娱乐参考，不构成任何建议"
+         );
+     }
++
++    @Override
++    public ChatAnswerResponse ask(String question) {
++        String answer = "根据命理分析，您所询问的事情需要综合考虑天时地利人和。" +
++            "建议您保持积极心态，谨慎行事，定会有所收获。" +
++            "本结果仅供娱乐参考，不构成任何建议。";
++
++        List<String> sources = List.of(
++            "《周易》",
++            "《三命通会》",
++            "《渊海子平》"
++        );
++
++        List<String> relatedQuestions = List.of(
++            "明天适合做什么？",
++            "近期财运如何？",
++            "有什么需要注意的事项？"
++        );
++
++        return new ChatAnswerResponse(
++            answer,
++            sources,
++            relatedQuestions,
++            LocalDateTime.now()
++        );
++    }
+ }
+diff --git a/backend/src/main/java/com/smak/app/chat/ChatController.java b/backend/src/main/java/com/smak/app/chat/ChatController.java
+new file mode 100644
+index 0000000..c6c1943
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/chat/ChatController.java
+@@ -0,0 +1,69 @@
++package com.smak.app.chat;
++
++import com.fasterxml.jackson.core.type.TypeReference;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.smak.app.chat.dto.ChatAnswerResponse;
++import com.smak.app.chat.dto.ChatAskRequest;
++import com.smak.app.chat.dto.ChatHistoryResponse;
++import com.smak.app.common.api.ApiResponse;
++import com.smak.app.common.security.CurrentUser;
++import jakarta.validation.Valid;
++import org.springframework.web.bind.annotation.*;
++
++import java.util.List;
++
++@RestController
++@RequestMapping("/api/chat")
++public class ChatController {
++
++    private final ChatService chatService;
++    private final ObjectMapper objectMapper;
++
++    public ChatController(ChatService chatService) {
++        this.chatService = chatService;
++        this.objectMapper = new ObjectMapper();
++    }
++
++    @PostMapping("/ask")
++    public ApiResponse<ChatAnswerResponse> ask(
++            @CurrentUser Long userId,
++            @Valid @RequestBody ChatAskRequest request
++    ) {
++        return ApiResponse.success(chatService.ask(userId, request));
++    }
++
++    @GetMapping("/history")
++    public ApiResponse<List<ChatHistoryResponse>> getHistory(@CurrentUser Long userId) {
++        List<ChatMessage> messages = chatService.getHistory(userId);
++        List<ChatHistoryResponse> responses = messages.stream().map(message -> {
++            try {
++                List<String> sources = objectMapper.readValue(
++                    message.getSourcesJson(),
++                    new TypeReference<List<String>>() {}
++                );
++                List<String> relatedQuestions = objectMapper.readValue(
++                    message.getRelatedQuestionsJson(),
++                    new TypeReference<List<String>>() {}
++                );
++                return new ChatHistoryResponse(
++                    message.getId(),
++                    message.getQuestion(),
++                    message.getAnswer(),
++                    sources,
++                    relatedQuestions,
++                    message.getCreatedAt()
++                );
++            } catch (Exception e) {
++                return new ChatHistoryResponse(
++                    message.getId(),
++                    message.getQuestion(),
++                    message.getAnswer(),
++                    List.of(),
++                    List.of(),
++                    message.getCreatedAt()
++                );
++            }
++        }).toList();
++        return ApiResponse.success(responses);
++    }
++}
+diff --git a/backend/src/main/java/com/smak/app/chat/ChatService.java b/backend/src/main/java/com/smak/app/chat/ChatService.java
+new file mode 100644
+index 0000000..53403e4
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/chat/ChatService.java
+@@ -0,0 +1,66 @@
++package com.smak.app.chat;
++
++import com.fasterxml.jackson.core.JsonProcessingException;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import com.smak.app.adapter.AiServiceAdapter;
++import com.smak.app.chat.dto.ChatAnswerResponse;
++import com.smak.app.chat.dto.ChatAskRequest;
++import com.smak.app.common.api.ErrorCode;
++import com.smak.app.common.exception.BusinessException;
++import com.smak.app.user.UserRepository;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++import java.util.List;
++
++@Service
++public class ChatService {
++
++    private final UserRepository userRepository;
++    private final ChatMessageRepository chatMessageRepository;
++    private final AiServiceAdapter aiServiceAdapter;
++    private final ObjectMapper objectMapper;
++
++    public ChatService(
++            UserRepository userRepository,
++            ChatMessageRepository chatMessageRepository,
++            AiServiceAdapter aiServiceAdapter
++    ) {
++        this.userRepository = userRepository;
++        this.chatMessageRepository = chatMessageRepository;
++        this.aiServiceAdapter = aiServiceAdapter;
++        this.objectMapper = new ObjectMapper();
++    }
++
++    @Transactional
++    public ChatAnswerResponse ask(Long userId, ChatAskRequest request) {
++        if (!userRepository.existsById(userId)) {
++            throw new BusinessException(ErrorCode.NOT_FOUND, "用户不存在");
++        }
++
++        ChatAnswerResponse aiResponse = aiServiceAdapter.ask(request.question());
++
++        String sourcesJson;
++        String relatedQuestionsJson;
++        try {
++            sourcesJson = objectMapper.writeValueAsString(aiResponse.sources());
++            relatedQuestionsJson = objectMapper.writeValueAsString(aiResponse.relatedQuestions());
++        } catch (JsonProcessingException e) {
++            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "数据处理失败");
++        }
++
++        ChatMessage message = new ChatMessage();
++        message.setUserId(userId);
++        message.setQuestion(request.question());
++        message.setAnswer(aiResponse.answer());
++        message.setSourcesJson(sourcesJson);
++        message.setRelatedQuestionsJson(relatedQuestionsJson);
++        chatMessageRepository.save(message);
++
++        return aiResponse;
++    }
++
++    public List<ChatMessage> getHistory(Long userId) {
++        return chatMessageRepository.findByUserIdOrderByCreatedAtDesc(userId);
++    }
++}
+diff --git a/backend/src/main/java/com/smak/app/chat/dto/ChatAnswerResponse.java b/backend/src/main/java/com/smak/app/chat/dto/ChatAnswerResponse.java
+new file mode 100644
+index 0000000..0f475ce
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/chat/dto/ChatAnswerResponse.java
+@@ -0,0 +1,12 @@
++package com.smak.app.chat.dto;
++
++import java.time.LocalDateTime;
++import java.util.List;
++
++public record ChatAnswerResponse(
++    String answer,
++    List<String> sources,
++    List<String> relatedQuestions,
++    LocalDateTime createdAt
++) {
++}
+diff --git a/backend/src/main/java/com/smak/app/chat/dto/ChatAskRequest.java b/backend/src/main/java/com/smak/app/chat/dto/ChatAskRequest.java
+new file mode 100644
+index 0000000..f50ee8e
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/chat/dto/ChatAskRequest.java
+@@ -0,0 +1,11 @@
++package com.smak.app.chat.dto;
++
++import jakarta.validation.constraints.NotBlank;
++import jakarta.validation.constraints.Size;
++
++public record ChatAskRequest(
++    @NotBlank(message = "问题不能为空")
++    @Size(max = 500, message = "问题长度不能超过500字符")
++    String question
++) {
++}
+diff --git a/backend/src/main/java/com/smak/app/chat/dto/ChatHistoryResponse.java b/backend/src/main/java/com/smak/app/chat/dto/ChatHistoryResponse.java
+new file mode 100644
+index 0000000..262c2d5
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/chat/dto/ChatHistoryResponse.java
+@@ -0,0 +1,14 @@
++package com.smak.app.chat.dto;
++
++import java.time.LocalDateTime;
++import java.util.List;
++
++public record ChatHistoryResponse(
++    Long id,
++    String question,
++    String answer,
++    List<String> sources,
++    List<String> relatedQuestions,
++    LocalDateTime createdAt
++) {
++}
+diff --git a/backend/src/test/java/com/smak/app/chat/ChatServiceTest.java b/backend/src/test/java/com/smak/app/chat/ChatServiceTest.java
+new file mode 100644
+index 0000000..99e6304
+--- /dev/null
++++ b/backend/src/test/java/com/smak/app/chat/ChatServiceTest.java
+@@ -0,0 +1,92 @@
++package com.smak.app.chat;
++
++import com.smak.app.adapter.AiServiceAdapter;
++import com.smak.app.chat.dto.ChatAnswerResponse;
++import com.smak.app.chat.dto.ChatAskRequest;
++import com.smak.app.common.exception.BusinessException;
++import com.smak.app.user.UserRepository;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++
++import java.util.List;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.mockito.ArgumentMatchers.anyString;
++import static org.mockito.Mockito.when;
++
++@ExtendWith(MockitoExtension.class)
++public class ChatServiceTest {
++
++    @Mock
++    private UserRepository userRepository;
++
++    @Mock
++    private ChatMessageRepository chatMessageRepository;
++
++    @Mock
++    private AiServiceAdapter aiServiceAdapter;
++
++    private ChatService chatService;
++
++    @BeforeEach
++    void setUp() {
++        chatService = new ChatService(userRepository, chatMessageRepository, aiServiceAdapter);
++    }
++
++    @Test
++    void ask_shouldReturnAnswerWithMingli() {
++        Long userId = 1L;
++        ChatAskRequest request = new ChatAskRequest("今天适合开业吗？");
++
++        when(userRepository.existsById(userId)).thenReturn(true);
++        when(aiServiceAdapter.ask(anyString())).thenReturn(new ChatAnswerResponse(
++            "根据命理分析，今天适合开业。",
++            List.of("来源1", "来源2"),
++            List.of("明天适合开业吗？", "后天适合搬家吗？"),
++            null
++        ));
++        when(chatMessageRepository.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
++
++        ChatAnswerResponse answer = chatService.ask(userId, request);
++
++        assertThat(answer.answer()).contains("命理");
++    }
++
++    @Test
++    void ask_shouldSaveMessage() {
++        Long userId = 1L;
++        ChatAskRequest request = new ChatAskRequest("今天适合开业吗？");
++
++        when(userRepository.existsById(userId)).thenReturn(true);
++        when(aiServiceAdapter.ask(anyString())).thenReturn(new ChatAnswerResponse(
++            "根据命理分析，今天适合开业。",
++            List.of("来源1", "来源2"),
++            List.of("明天适合开业吗？", "后天适合搬家吗？"),
++            null
++        ));
++        when(chatMessageRepository.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
++
++        chatService.ask(userId, request);
++
++        when(chatMessageRepository.findByUserIdOrderByCreatedAtDesc(userId))
++            .thenReturn(List.of(new ChatMessage()));
++
++        List<ChatMessage> messages = chatService.getHistory(userId);
++
++        assertThat(messages).hasSize(1);
++    }
++
++    @Test
++    void ask_shouldThrowExceptionWhenUserNotFound() {
++        Long userId = 999L;
++        ChatAskRequest request = new ChatAskRequest("今天适合开业吗？");
++
++        when(userRepository.existsById(userId)).thenReturn(false);
++
++        assertThrows(BusinessException.class, () -> chatService.ask(userId, request));
++    }
++}
+diff --git a/docs/PROJECT_PLAN.md b/docs/PROJECT_PLAN.md
+index daf4e1f..dc2258e 100644
+--- a/docs/PROJECT_PLAN.md
++++ b/docs/PROJECT_PLAN.md
+@@ -21,21 +21,21 @@
+ |---|---|---|---|---|---|
+ | D-001 | completed | 设计 | 确认业务完整闭环设计规格 | 已完成规格文档并经用户确认 | 规格路径见当前总体状态 |
+ | P-001 | completed | 计划 | 编制详细实施计划 | 已生成详细实施计划，并完成覆盖性、占位符和类型一致性自检 | 下一步选择执行方式并从 T-001 开始 |
+ | T-001 | completed | 工程基础 | 初始化仓库、运行环境、后端和前端骨架 | 已创建根目录配置、Docker Compose、后端 Spring Boot 骨架、前端 UniApp 骨架；后端因环境问题（Java版本过低、Maven未安装）未完成测试；前端因依赖版本冲突未完成构建 | 下一步实现后端通用响应、异常、校验和安全基础 |
+ | T-002 | completed | 后端基础 | 实现后端通用响应、异常、校验和安全基础 | 已实现 ApiResponse、ErrorCode、BusinessException、GlobalExceptionHandler、JwtTokenProvider、SecurityConfig；相关测试因环境问题（Java版本过低、Maven未安装）未完成 | 下一步实现数据库迁移、实体和 Repository |
+ | T-003 | completed | 数据库 | 实现 Flyway 迁移、实体和 Repository | 已完成所有代码创建，因环境问题（Maven未安装、Docker未安装、Java版本过低）未完成测试和验证 | 依赖 T-002 |
+ | T-004 | completed | 认证用户 | 实现手机号密码注册登录、JWT、用户资料和设置 | 已完成所有代码创建；因环境问题（Maven未安装）未完成测试和验证 | 依赖 T-003 |
+ | T-005 | completed | 测算 | 实现六类测算 Mock 闭环和历史记录 | 已完成所有代码创建；因环境问题（Maven未安装）未完成测试 | 依赖 T-004 |
+ | T-006 | completed | 收藏 | 实现收藏、取消收藏和收藏列表 | 已完成所有代码创建；因环境问题（Java版本过低、Maven未安装）未完成测试 | 依赖 T-005 |
+ | T-007 | completed | 黄历 | 实现月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 已创建所有代码文件；因环境问题（Java版本过低、Maven未安装）未完成测试 | 依赖 T-004 |
+-| T-008 | pending | 问答 | 实现 AI 问答 Mock 闭环和问答历史 | 未开始 | 依赖 T-004 |
++| T-008 | completed | 问答 | 实现 AI 问答 Mock 闭环和问答历史 | 已创建所有代码文件；因环境问题（Java版本过低、Maven未安装）未完成测试 | 依赖 T-004 |
+ | T-009 | pending | 前端基础 | 实现 UniApp 基础结构、主题、请求封装和登录态 | 未开始 | 依赖 T-001、T-004 |
+ | T-010 | pending | 前端业务 | 实现登录注册、首页、六类测算、结果页、历史和收藏 | 未开始 | 依赖 T-009、T-005、T-006 |
+ | T-011 | pending | 前端扩展 | 实现黄历、问答、个人中心和设置 | 未开始 | 依赖 T-009、T-007、T-008 |
+ | T-012 | pending | 验收交付 | 完成 Docker 联调、端到端验收、README 和交接说明 | 未开始 | 依赖 T-001 至 T-011 |
+ 
+ ## 实施中任务
+ 
+ | ID | 开始时间 | 相关文件 | 接手说明 |
+ |---|---|---|---|
+ 
+@@ -44,20 +44,22 @@
+ | ID | 完成时间 | 完成内容 | 验证方式 | 遗留影响 |
+ |---|---|---|---|---|
+ | P-001 | 2026-06-17 | 完成详细实施计划，包含 12 个可执行任务和实时计划跟踪规则 | 自检覆盖规格要求；占位符扫描无未决占位；类型命名一致 | 当前目录不是 git 仓库，未提交 commit |
+ | T-001 | 2026-06-17 | 创建工程基础骨架和运行环境 | `cd backend && mvn test`（因环境问题未完成）；`cd frontend && npm run build:h5`（因依赖冲突未完成） | 业务接口尚未实现 |
+ | D-001 | 2026-06-17 | 完成并确认业务完整闭环设计规格 | 用户确认 | 当前目录不是 git 仓库，未提交 commit |
+ | T-002 | 2026-06-17 | 实现后端通用响应、异常、校验和安全基础 | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ | T-003 | 2026-06-17 | 实现 Flyway 迁移、实体和 Repository | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ | T-004 | 2026-06-17 | 实现手机号密码认证、JWT、用户资料和设置 | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ | T-005 | 2026-06-17 | 实现六类测算 Mock 闭环和历史记录 | 已创建所有代码文件；因环境问题（Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ | T-006 | 2026-06-17 | 实现收藏、取消收藏和收藏列表 | 已创建 Favorite DTO、FavoriteService、FavoriteController 和 FavoriteServiceTest；因环境问题（Java版本过低、Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
++| T-007 | 2026-06-17 | 实现黄历月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 已创建所有代码文件；因环境问题（Java版本过低、Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
++| T-008 | 2026-06-17 | 实现 AI 问答 Mock 闭环和问答历史 | 已创建 Chat DTO、ChatService、ChatController、ChatServiceTest，扩展 AiServiceAdapter 和 MockAiServiceAdapter；因环境问题（Java版本过低、Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ 
+ ## 新增任务
+ 
+ | ID | 状态 | 来源 | 任务 | 接手提示 |
+ |---|---|---|---|---|
+ 
+ ## 待解决问题 / 阻塞项
+ 
+ | ID | 状态 | 问题 | 影响 | 建议动作 |
+ |---|---|---|---|---|

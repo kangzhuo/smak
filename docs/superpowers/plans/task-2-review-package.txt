@@ -1,0 +1,350 @@
+﻿# Commit log
+1559d0e feat: add backend common foundation
+
+# Diff stat
+ .../java/com/smak/app/common/api/ApiResponse.java  | 11 ++++++
+ .../java/com/smak/app/common/api/ErrorCode.java    | 13 +++++++
+ .../app/common/exception/BusinessException.java    | 16 ++++++++
+ .../common/exception/GlobalExceptionHandler.java   | 43 ++++++++++++++++++++++
+ .../smak/app/common/security/JwtProperties.java    |  7 ++++
+ .../smak/app/common/security/JwtTokenProvider.java | 39 ++++++++++++++++++++
+ .../smak/app/common/security/SecurityConfig.java   | 31 ++++++++++++++++
+ .../com/smak/app/common/api/ApiResponseTest.java   | 25 +++++++++++++
+ .../app/common/security/JwtTokenProviderTest.java  | 17 +++++++++
+ docs/PROJECT_PLAN.md                               |  2 +-
+ docs/superpowers/plans/task-2-report.md            | 33 +++++++++++++++++
+ 11 files changed, 236 insertions(+), 1 deletion(-)
+
+# Diff
+diff --git a/backend/src/main/java/com/smak/app/common/api/ApiResponse.java b/backend/src/main/java/com/smak/app/common/api/ApiResponse.java
+new file mode 100644
+index 0000000..82014a1
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/common/api/ApiResponse.java
+@@ -0,0 +1,11 @@
++package com.smak.app.common.api;
++
++public record ApiResponse<T>(String code, String message, T data) {
++    public static <T> ApiResponse<T> success(T data) {
++        return new ApiResponse<>(ErrorCode.OK.name(), "success", data);
++    }
++
++    public static ApiResponse<Object> failure(ErrorCode code, String message) {
++        return new ApiResponse<>(code.name(), message, null);
++    }
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/common/api/ErrorCode.java b/backend/src/main/java/com/smak/app/common/api/ErrorCode.java
+new file mode 100644
+index 0000000..9ed30aa
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/common/api/ErrorCode.java
+@@ -0,0 +1,13 @@
++package com.smak.app.common.api;
++
++public enum ErrorCode {
++    OK,
++    VALIDATION_ERROR,
++    UNAUTHORIZED,
++    FORBIDDEN,
++    NOT_FOUND,
++    DUPLICATE_RESOURCE,
++    BUSINESS_ERROR,
++    EXTERNAL_SERVICE_ERROR,
++    INTERNAL_ERROR
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/common/exception/BusinessException.java b/backend/src/main/java/com/smak/app/common/exception/BusinessException.java
+new file mode 100644
+index 0000000..a3d59e2
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/common/exception/BusinessException.java
+@@ -0,0 +1,16 @@
++package com.smak.app.common.exception;
++
++import com.smak.app.common.api.ErrorCode;
++
++public class BusinessException extends RuntimeException {
++    private final ErrorCode errorCode;
++
++    public BusinessException(ErrorCode errorCode, String message) {
++        super(message);
++        this.errorCode = errorCode;
++    }
++
++    public ErrorCode getErrorCode() {
++        return errorCode;
++    }
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/common/exception/GlobalExceptionHandler.java b/backend/src/main/java/com/smak/app/common/exception/GlobalExceptionHandler.java
+new file mode 100644
+index 0000000..b841f34
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/common/exception/GlobalExceptionHandler.java
+@@ -0,0 +1,43 @@
++package com.smak.app.common.exception;
++
++import com.smak.app.common.api.ApiResponse;
++import com.smak.app.common.api.ErrorCode;
++import jakarta.validation.ConstraintViolationException;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.ResponseEntity;
++import org.springframework.validation.FieldError;
++import org.springframework.web.bind.MethodArgumentNotValidException;
++import org.springframework.web.bind.annotation.ExceptionHandler;
++import org.springframework.web.bind.annotation.RestControllerAdvice;
++
++@RestControllerAdvice
++public class GlobalExceptionHandler {
++    @ExceptionHandler(BusinessException.class)
++    public ResponseEntity<ApiResponse<Object>> handleBusiness(BusinessException ex) {
++        HttpStatus status = switch (ex.getErrorCode()) {
++            case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
++            case FORBIDDEN -> HttpStatus.FORBIDDEN;
++            case NOT_FOUND -> HttpStatus.NOT_FOUND;
++            case DUPLICATE_RESOURCE -> HttpStatus.CONFLICT;
++            default -> HttpStatus.BAD_REQUEST;
++        };
++        return ResponseEntity.status(status).body(ApiResponse.failure(ex.getErrorCode(), ex.getMessage()));
++    }
++
++    @ExceptionHandler(MethodArgumentNotValidException.class)
++    public ResponseEntity<ApiResponse<Object>> handleValidation(MethodArgumentNotValidException ex) {
++        FieldError fieldError = ex.getBindingResult().getFieldErrors().stream().findFirst().orElse(null);
++        String message = fieldError == null ? "参数校验失败" : fieldError.getDefaultMessage();
++        return ResponseEntity.badRequest().body(ApiResponse.failure(ErrorCode.VALIDATION_ERROR, message));
++    }
++
++    @ExceptionHandler(ConstraintViolationException.class)
++    public ResponseEntity<ApiResponse<Object>> handleConstraint(ConstraintViolationException ex) {
++        return ResponseEntity.badRequest().body(ApiResponse.failure(ErrorCode.VALIDATION_ERROR, ex.getMessage()));
++    }
++
++    @ExceptionHandler(Exception.class)
++    public ResponseEntity<ApiResponse<Object>> handleUnexpected(Exception ex) {
++        return ResponseEntity.internalServerError().body(ApiResponse.failure(ErrorCode.INTERNAL_ERROR, "系统异常，请稍后重试"));
++    }
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/common/security/JwtProperties.java b/backend/src/main/java/com/smak/app/common/security/JwtProperties.java
+new file mode 100644
+index 0000000..b108d32
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/common/security/JwtProperties.java
+@@ -0,0 +1,7 @@
++package com.smak.app.common.security;
++
++import org.springframework.boot.context.properties.ConfigurationProperties;
++
++@ConfigurationProperties(prefix = "app.jwt")
++public record JwtProperties(String secret, Long expiresInSeconds) {
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/common/security/JwtTokenProvider.java b/backend/src/main/java/com/smak/app/common/security/JwtTokenProvider.java
+new file mode 100644
+index 0000000..762eedd
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/common/security/JwtTokenProvider.java
+@@ -0,0 +1,39 @@
++package com.smak.app.common.security;
++
++import io.jsonwebtoken.Claims;
++import io.jsonwebtoken.Jwts;
++import io.jsonwebtoken.security.Keys;
++import org.springframework.stereotype.Component;
++
++import javax.crypto.SecretKey;
++import java.nio.charset.StandardCharsets;
++import java.time.Instant;
++import java.util.Date;
++
++@Component
++public class JwtTokenProvider {
++    private final JwtProperties properties;
++    private final SecretKey key;
++
++    public JwtTokenProvider(JwtProperties properties) {
++        this.properties = properties;
++        this.key = Keys.hmacShaKeyFor(properties.secret().getBytes(StandardCharsets.UTF_8));
++    }
++
++    public String createToken(Long userId, String phone) {
++        Instant now = Instant.now();
++        Instant expiresAt = now.plusSeconds(properties.expiresInSeconds());
++        return Jwts.builder()
++                .subject(String.valueOf(userId))
++                .claim("phone", phone)
++                .issuedAt(Date.from(now))
++                .expiration(Date.from(expiresAt))
++                .signWith(key)
++                .compact();
++    }
++
++    public Long parseUserId(String token) {
++        Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
++        return Long.valueOf(claims.getSubject());
++    }
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/common/security/SecurityConfig.java b/backend/src/main/java/com/smak/app/common/security/SecurityConfig.java
+new file mode 100644
+index 0000000..8ebb83b
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/common/security/SecurityConfig.java
+@@ -0,0 +1,31 @@
++package com.smak.app.common.security;
++
++import org.springframework.boot.context.properties.EnableConfigurationProperties;
++import org.springframework.context.annotation.Bean;
++import org.springframework.context.annotation.Configuration;
++import org.springframework.security.config.annotation.web.builders.HttpSecurity;
++import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
++import org.springframework.security.config.http.SessionCreationPolicy;
++import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
++import org.springframework.security.crypto.password.PasswordEncoder;
++import org.springframework.security.web.SecurityFilterChain;
++
++@Configuration
++@EnableWebSecurity
++@EnableConfigurationProperties(JwtProperties.class)
++public class SecurityConfig {
++    @Bean
++    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
++        http.csrf(csrf -> csrf.disable())
++                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
++                .authorizeHttpRequests(auth -> auth
++                        .requestMatchers("/api/auth/register", "/api/auth/login", "/api/lunar/**", "/actuator/health").permitAll()
++                        .anyRequest().permitAll());
++        return http.build();
++    }
++
++    @Bean
++    PasswordEncoder passwordEncoder() {
++        return new BCryptPasswordEncoder();
++    }
++}
+\ No newline at end of file
+diff --git a/backend/src/test/java/com/smak/app/common/api/ApiResponseTest.java b/backend/src/test/java/com/smak/app/common/api/ApiResponseTest.java
+new file mode 100644
+index 0000000..7264b8b
+--- /dev/null
++++ b/backend/src/test/java/com/smak/app/common/api/ApiResponseTest.java
+@@ -0,0 +1,25 @@
++package com.smak.app.common.api;
++
++import org.junit.jupiter.api.Test;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++class ApiResponseTest {
++    @Test
++    void successWrapsDataWithOkCode() {
++        ApiResponse<String> response = ApiResponse.success("hello");
++
++        assertThat(response.code()).isEqualTo("OK");
++        assertThat(response.message()).isEqualTo("success");
++        assertThat(response.data()).isEqualTo("hello");
++    }
++
++    @Test
++    void failureWrapsErrorCodeAndMessage() {
++        ApiResponse<Object> response = ApiResponse.failure(ErrorCode.VALIDATION_ERROR, "手机号格式不正确");
++
++        assertThat(response.code()).isEqualTo("VALIDATION_ERROR");
++        assertThat(response.message()).isEqualTo("手机号格式不正确");
++        assertThat(response.data()).isNull();
++    }
++}
+\ No newline at end of file
+diff --git a/backend/src/test/java/com/smak/app/common/security/JwtTokenProviderTest.java b/backend/src/test/java/com/smak/app/common/security/JwtTokenProviderTest.java
+new file mode 100644
+index 0000000..0fe9267
+--- /dev/null
++++ b/backend/src/test/java/com/smak/app/common/security/JwtTokenProviderTest.java
+@@ -0,0 +1,17 @@
++package com.smak.app.common.security;
++
++import org.junit.jupiter.api.Test;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++class JwtTokenProviderTest {
++    @Test
++    void createsTokenAndParsesUserId() {
++        JwtProperties properties = new JwtProperties("12345678901234567890123456789012", 3600L);
++        JwtTokenProvider provider = new JwtTokenProvider(properties);
++
++        String token = provider.createToken(7L, "13800138000");
++
++        assertThat(provider.parseUserId(token)).isEqualTo(7L);
++    }
++}
+\ No newline at end of file
+diff --git a/docs/PROJECT_PLAN.md b/docs/PROJECT_PLAN.md
+index 79610e1..0b9e8f1 100644
+--- a/docs/PROJECT_PLAN.md
++++ b/docs/PROJECT_PLAN.md
+@@ -15,21 +15,21 @@
+ - 当前阻塞：无。
+ - 接手提示：执行任何开发任务前，先把对应任务状态改为 `in_progress`；完成后改为 `completed` 并写清完成情况和验证结果。
+ 
+ ## 任务列表
+ 
+ | ID | 状态 | 模块 | 任务 | 完成情况 | 负责人/接手提示 |
+ |---|---|---|---|---|---|
+ | D-001 | completed | 设计 | 确认业务完整闭环设计规格 | 已完成规格文档并经用户确认 | 规格路径见当前总体状态 |
+ | P-001 | completed | 计划 | 编制详细实施计划 | 已生成详细实施计划，并完成覆盖性、占位符和类型一致性自检 | 下一步选择执行方式并从 T-001 开始 |
+ | T-001 | completed | 工程基础 | 初始化仓库、运行环境、后端和前端骨架 | 已创建根目录配置、Docker Compose、后端 Spring Boot 骨架、前端 UniApp 骨架；后端因环境问题（Java版本过低、Maven未安装）未完成测试；前端因依赖版本冲突未完成构建 | 下一步实现后端通用响应、异常、校验和安全基础 |
+-| T-002 | pending | 后端基础 | 实现后端通用响应、异常、校验和安全基础 | 未开始 | 依赖 T-001 |
++| T-002 | completed | 后端基础 | 实现后端通用响应、异常、校验和安全基础 | 已实现 ApiResponse、ErrorCode、BusinessException、GlobalExceptionHandler、JwtTokenProvider、SecurityConfig；相关测试因环境问题（Java版本过低、Maven未安装）未完成 | 下一步实现数据库迁移、实体和 Repository |
+ | T-003 | pending | 数据库 | 实现 Flyway 迁移、实体和 Repository | 未开始 | 依赖 T-002 |
+ | T-004 | pending | 认证用户 | 实现手机号密码注册登录、JWT、用户资料和设置 | 未开始 | 依赖 T-003 |
+ | T-005 | pending | 测算 | 实现六类测算 Mock 闭环和历史记录 | 未开始 | 依赖 T-004 |
+ | T-006 | pending | 收藏 | 实现收藏、取消收藏和收藏列表 | 未开始 | 依赖 T-005 |
+ | T-007 | pending | 黄历 | 实现月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 未开始 | 依赖 T-004 |
+ | T-008 | pending | 问答 | 实现 AI 问答 Mock 闭环和问答历史 | 未开始 | 依赖 T-004 |
+ | T-009 | pending | 前端基础 | 实现 UniApp 基础结构、主题、请求封装和登录态 | 未开始 | 依赖 T-001、T-004 |
+ | T-010 | pending | 前端业务 | 实现登录注册、首页、六类测算、结果页、历史和收藏 | 未开始 | 依赖 T-009、T-005、T-006 |
+ | T-011 | pending | 前端扩展 | 实现黄历、问答、个人中心和设置 | 未开始 | 依赖 T-009、T-007、T-008 |
+ | T-012 | pending | 验收交付 | 完成 Docker 联调、端到端验收、README 和交接说明 | 未开始 | 依赖 T-001 至 T-011 |
+diff --git a/docs/superpowers/plans/task-2-report.md b/docs/superpowers/plans/task-2-report.md
+new file mode 100644
+index 0000000..f758fbc
+--- /dev/null
++++ b/docs/superpowers/plans/task-2-report.md
+@@ -0,0 +1,33 @@
++# Task 2 报告：Backend Common API, Errors, Validation, and Security Shell
++
++## 状态
++DONE_WITH_CONCERNS
++
++## 变更摘要
++1. 创建了所有后端通用基础类：
++   - ApiResponse.java - 通用响应封装
++   - ErrorCode.java - 错误码枚举
++   - BusinessException.java - 业务异常类
++   - GlobalExceptionHandler.java - 全局异常处理器
++   - JwtProperties.java - JWT配置属性
++   - JwtTokenProvider.java - JWT工具类
++   - SecurityConfig.java - 安全配置
++
++2. 创建了对应的测试类：
++   - ApiResponseTest.java
++   - JwtTokenProviderTest.java
++
++## Commit Hash
++未提交（当前目录不是git仓库）
++
++## 实际运行的测试/构建命令和结果
++- 尝试运行 `mvn test -Dtest=ApiResponseTest,JwtTokenProviderTest`
++- 结果：命令失败，原因是系统中未安装Maven，且Java版本为1.8.0_351（需要Java 17）
++
++## Concerns
++1. 环境问题：Java版本过低（当前1.8，需要Java 17）
++2. 环境问题：未安装Maven
++3. 无法运行测试验证代码正确性
++
++## 备注
++已按照Task 2 brief完成所有代码文件的创建，但由于环境限制无法运行测试和构建。
+\ No newline at end of file

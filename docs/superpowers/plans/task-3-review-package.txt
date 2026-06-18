@@ -1,0 +1,499 @@
+﻿# Commit log
+4e71b1d feat: add database schema and repositories
+
+# Diff stat
+ .../main/java/com/smak/app/calc/CalcRecord.java    | 49 ++++++++++++++
+ .../com/smak/app/calc/CalcRecordRepository.java    | 11 ++++
+ .../main/java/com/smak/app/chat/ChatMessage.java   | 45 +++++++++++++
+ .../com/smak/app/chat/ChatMessageRepository.java   |  9 +++
+ .../main/java/com/smak/app/favorite/Favorite.java  | 35 ++++++++++
+ .../com/smak/app/favorite/FavoriteRepository.java  | 12 ++++
+ backend/src/main/java/com/smak/app/user/User.java  | 77 ++++++++++++++++++++++
+ .../java/com/smak/app/user/UserRepository.java     | 10 +++
+ .../resources/db/migration/V1__init_schema.sql     | 53 +++++++++++++++
+ .../java/com/smak/app/user/UserRepositoryTest.java | 29 ++++++++
+ docs/PROJECT_PLAN.md                               |  3 +-
+ docs/superpowers/plans/task-3-report.md            | 27 ++++++++
+ 12 files changed, 359 insertions(+), 1 deletion(-)
+
+# Diff
+diff --git a/backend/src/main/java/com/smak/app/calc/CalcRecord.java b/backend/src/main/java/com/smak/app/calc/CalcRecord.java
+new file mode 100644
+index 0000000..724eda1
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/calc/CalcRecord.java
+@@ -0,0 +1,49 @@
++package com.smak.app.calc;
++
++import jakarta.persistence.*;
++import java.time.LocalDateTime;
++
++@Entity
++@Table(name = "calc_records")
++public class CalcRecord {
++    @Id
++    @GeneratedValue(strategy = GenerationType.IDENTITY)
++    private Long id;
++
++    @Column(name = "user_id", nullable = false)
++    private Long userId;
++
++    @Column(name = "calc_type", nullable = false, length = 30)
++    private String calcType;
++
++    @Column(columnDefinition = "JSON NOT NULL")
++    private String inputData;
++
++    @Column(columnDefinition = "JSON NOT NULL")
++    private String resultData;
++
++    @Column(nullable = false, length = 500)
++    private String summary;
++
++    private Integer score;
++
++    @Column(name = "created_at", insertable = false, updatable = false)
++    private LocalDateTime createdAt;
++
++    public Long getId() { return id; }
++    public void setId(Long id) { this.id = id; }
++    public Long getUserId() { return userId; }
++    public void setUserId(Long userId) { this.userId = userId; }
++    public String getCalcType() { return calcType; }
++    public void setCalcType(String calcType) { this.calcType = calcType; }
++    public String getInputData() { return inputData; }
++    public void setInputData(String inputData) { this.inputData = inputData; }
++    public String getResultData() { return resultData; }
++    public void setResultData(String resultData) { this.resultData = resultData; }
++    public String getSummary() { return summary; }
++    public void setSummary(String summary) { this.summary = summary; }
++    public Integer getScore() { return score; }
++    public void setScore(Integer score) { this.score = score; }
++    public LocalDateTime getCreatedAt() { return createdAt; }
++    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/calc/CalcRecordRepository.java b/backend/src/main/java/com/smak/app/calc/CalcRecordRepository.java
+new file mode 100644
+index 0000000..bc8c411
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/calc/CalcRecordRepository.java
+@@ -0,0 +1,11 @@
++package com.smak.app.calc;
++
++import org.springframework.data.jpa.repository.JpaRepository;
++
++import java.util.List;
++import java.util.Optional;
++
++public interface CalcRecordRepository extends JpaRepository<CalcRecord, Long> {
++    List<CalcRecord> findByUserIdOrderByCreatedAtDesc(Long userId);
++    Optional<CalcRecord> findByIdAndUserId(Long id, Long userId);
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/chat/ChatMessage.java b/backend/src/main/java/com/smak/app/chat/ChatMessage.java
+new file mode 100644
+index 0000000..06338d7
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/chat/ChatMessage.java
+@@ -0,0 +1,45 @@
++package com.smak.app.chat;
++
++import jakarta.persistence.*;
++import java.time.LocalDateTime;
++
++@Entity
++@Table(name = "chat_messages")
++public class ChatMessage {
++    @Id
++    @GeneratedValue(strategy = GenerationType.IDENTITY)
++    private Long id;
++
++    @Column(name = "user_id", nullable = false)
++    private Long userId;
++
++    @Column(columnDefinition = "TEXT NOT NULL")
++    private String question;
++
++    @Column(columnDefinition = "TEXT NOT NULL")
++    private String answer;
++
++    @Column(name = "sources_json", columnDefinition = "JSON NOT NULL")
++    private String sourcesJson;
++
++    @Column(name = "related_questions_json", columnDefinition = "JSON NOT NULL")
++    private String relatedQuestionsJson;
++
++    @Column(name = "created_at", insertable = false, updatable = false)
++    private LocalDateTime createdAt;
++
++    public Long getId() { return id; }
++    public void setId(Long id) { this.id = id; }
++    public Long getUserId() { return userId; }
++    public void setUserId(Long userId) { this.userId = userId; }
++    public String getQuestion() { return question; }
++    public void setQuestion(String question) { this.question = question; }
++    public String getAnswer() { return answer; }
++    public void setAnswer(String answer) { this.answer = answer; }
++    public String getSourcesJson() { return sourcesJson; }
++    public void setSourcesJson(String sourcesJson) { this.sourcesJson = sourcesJson; }
++    public String getRelatedQuestionsJson() { return relatedQuestionsJson; }
++    public void setRelatedQuestionsJson(String relatedQuestionsJson) { this.relatedQuestionsJson = relatedQuestionsJson; }
++    public LocalDateTime getCreatedAt() { return createdAt; }
++    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/chat/ChatMessageRepository.java b/backend/src/main/java/com/smak/app/chat/ChatMessageRepository.java
+new file mode 100644
+index 0000000..8e47d8e
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/chat/ChatMessageRepository.java
+@@ -0,0 +1,9 @@
++package com.smak.app.chat;
++
++import org.springframework.data.jpa.repository.JpaRepository;
++
++import java.util.List;
++
++public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {
++    List<ChatMessage> findByUserIdOrderByCreatedAtDesc(Long userId);
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/favorite/Favorite.java b/backend/src/main/java/com/smak/app/favorite/Favorite.java
+new file mode 100644
+index 0000000..80d76b3
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/favorite/Favorite.java
+@@ -0,0 +1,35 @@
++package com.smak.app.favorite;
++
++import jakarta.persistence.*;
++import java.time.LocalDateTime;
++
++@Entity
++@Table(name = "favorites")
++public class Favorite {
++    @Id
++    @GeneratedValue(strategy = GenerationType.IDENTITY)
++    private Long id;
++
++    @Column(name = "user_id", nullable = false)
++    private Long userId;
++
++    @Column(name = "calc_record_id", nullable = false)
++    private Long calcRecordId;
++
++    @Column(name = "calc_type", nullable = false, length = 30)
++    private String calcType;
++
++    @Column(name = "created_at", insertable = false, updatable = false)
++    private LocalDateTime createdAt;
++
++    public Long getId() { return id; }
++    public void setId(Long id) { this.id = id; }
++    public Long getUserId() { return userId; }
++    public void setUserId(Long userId) { this.userId = userId; }
++    public Long getCalcRecordId() { return calcRecordId; }
++    public void setCalcRecordId(Long calcRecordId) { this.calcRecordId = calcRecordId; }
++    public String getCalcType() { return calcType; }
++    public void setCalcType(String calcType) { this.calcType = calcType; }
++    public LocalDateTime getCreatedAt() { return createdAt; }
++    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/favorite/FavoriteRepository.java b/backend/src/main/java/com/smak/app/favorite/FavoriteRepository.java
+new file mode 100644
+index 0000000..1926c54
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/favorite/FavoriteRepository.java
+@@ -0,0 +1,12 @@
++package com.smak.app.favorite;
++
++import org.springframework.data.jpa.repository.JpaRepository;
++
++import java.util.List;
++import java.util.Optional;
++
++public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
++    List<Favorite> findByUserIdOrderByCreatedAtDesc(Long userId);
++    Optional<Favorite> findByUserIdAndCalcRecordId(Long userId, Long calcRecordId);
++    boolean existsByUserIdAndCalcRecordId(Long userId, Long calcRecordId);
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/user/User.java b/backend/src/main/java/com/smak/app/user/User.java
+new file mode 100644
+index 0000000..0f26ee7
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/user/User.java
+@@ -0,0 +1,77 @@
++package com.smak.app.user;
++
++import jakarta.persistence.*;
++import java.time.LocalDate;
++import java.time.LocalDateTime;
++
++@Entity
++@Table(name = "users")
++public class User {
++    @Id
++    @GeneratedValue(strategy = GenerationType.IDENTITY)
++    private Long id;
++
++    @Column(nullable = false, unique = true, length = 20)
++    private String phone;
++
++    @Column(name = "password_hash", nullable = false)
++    private String passwordHash;
++
++    @Column(nullable = false, length = 50)
++    private String nickname;
++
++    private String avatar;
++    private Integer gender = 0;
++
++    @Column(name = "birth_date")
++    private LocalDate birthDate;
++
++    @Column(name = "font_size_mode", nullable = false)
++    private String fontSizeMode = "standard";
++
++    @Column(name = "voice_enabled", nullable = false)
++    private Boolean voiceEnabled = false;
++
++    @Column(name = "dark_mode", nullable = false)
++    private Boolean darkMode = false;
++
++    private Integer status = 1;
++
++    @Column(name = "created_at", insertable = false, updatable = false)
++    private LocalDateTime createdAt;
++
++    @Column(name = "updated_at", insertable = false, updatable = false)
++    private LocalDateTime updatedAt;
++
++    @PrePersist
++    void prePersist() {
++        if (nickname == null || nickname.isBlank()) {
++            nickname = "用户" + phone.substring(Math.max(0, phone.length() - 4));
++        }
++    }
++
++    public Long getId() { return id; }
++    public void setId(Long id) { this.id = id; }
++    public String getPhone() { return phone; }
++    public void setPhone(String phone) { this.phone = phone; }
++    public String getPasswordHash() { return passwordHash; }
++    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
++    public String getNickname() { return nickname; }
++    public void setNickname(String nickname) { this.nickname = nickname; }
++    public String getAvatar() { return avatar; }
++    public void setAvatar(String avatar) { this.avatar = avatar; }
++    public Integer getGender() { return gender; }
++    public void setGender(Integer gender) { this.gender = gender; }
++    public LocalDate getBirthDate() { return birthDate; }
++    public void setBirthDate(LocalDate birthDate) { this.birthDate = birthDate; }
++    public String getFontSizeMode() { return fontSizeMode; }
++    public void setFontSizeMode(String fontSizeMode) { this.fontSizeMode = fontSizeMode; }
++    public Boolean getVoiceEnabled() { return voiceEnabled; }
++    public void setVoiceEnabled(Boolean voiceEnabled) { this.voiceEnabled = voiceEnabled; }
++    public Boolean getDarkMode() { return darkMode; }
++    public void setDarkMode(Boolean darkMode) { this.darkMode = darkMode; }
++    public Integer getStatus() { return status; }
++    public void setStatus(Integer status) { this.status = status; }
++    public LocalDateTime getCreatedAt() { return createdAt; }
++    public LocalDateTime getUpdatedAt() { return updatedAt; }
++}
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/user/UserRepository.java b/backend/src/main/java/com/smak/app/user/UserRepository.java
+new file mode 100644
+index 0000000..e00ba8e
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/user/UserRepository.java
+@@ -0,0 +1,10 @@
++package com.smak.app.user;
++
++import org.springframework.data.jpa.repository.JpaRepository;
++
++import java.util.Optional;
++
++public interface UserRepository extends JpaRepository<User, Long> {
++    boolean existsByPhone(String phone);
++    Optional<User> findByPhone(String phone);
++}
+\ No newline at end of file
+diff --git a/backend/src/main/resources/db/migration/V1__init_schema.sql b/backend/src/main/resources/db/migration/V1__init_schema.sql
+new file mode 100644
+index 0000000..7d538a3
+--- /dev/null
++++ b/backend/src/main/resources/db/migration/V1__init_schema.sql
+@@ -0,0 +1,53 @@
++CREATE TABLE users (
++    id BIGINT PRIMARY KEY AUTO_INCREMENT,
++    phone VARCHAR(20) NOT NULL UNIQUE,
++    password_hash VARCHAR(255) NOT NULL,
++    nickname VARCHAR(50) NOT NULL,
++    avatar VARCHAR(255) NULL,
++    gender TINYINT NOT NULL DEFAULT 0,
++    birth_date DATE NULL,
++    font_size_mode VARCHAR(20) NOT NULL DEFAULT 'standard',
++    voice_enabled BOOLEAN NOT NULL DEFAULT FALSE,
++    dark_mode BOOLEAN NOT NULL DEFAULT FALSE,
++    status TINYINT NOT NULL DEFAULT 1,
++    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
++);
++
++CREATE TABLE calc_records (
++    id BIGINT PRIMARY KEY AUTO_INCREMENT,
++    user_id BIGINT NOT NULL,
++    calc_type VARCHAR(30) NOT NULL,
++    input_data JSON NOT NULL,
++    result_data JSON NOT NULL,
++    summary VARCHAR(500) NOT NULL,
++    score INT NULL,
++    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    CONSTRAINT fk_calc_records_user FOREIGN KEY (user_id) REFERENCES users(id),
++    INDEX idx_calc_records_user_created (user_id, created_at),
++    INDEX idx_calc_records_type (calc_type)
++);
++
++CREATE TABLE favorites (
++    id BIGINT PRIMARY KEY AUTO_INCREMENT,
++    user_id BIGINT NOT NULL,
++    calc_record_id BIGINT NOT NULL,
++    calc_type VARCHAR(30) NOT NULL,
++    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    CONSTRAINT fk_favorites_user FOREIGN KEY (user_id) REFERENCES users(id),
++    CONSTRAINT fk_favorites_record FOREIGN KEY (calc_record_id) REFERENCES calc_records(id),
++    UNIQUE KEY uk_favorites_user_record (user_id, calc_record_id),
++    INDEX idx_favorites_user_created (user_id, created_at)
++);
++
++CREATE TABLE chat_messages (
++    id BIGINT PRIMARY KEY AUTO_INCREMENT,
++    user_id BIGINT NOT NULL,
++    question TEXT NOT NULL,
++    answer TEXT NOT NULL,
++    sources_json JSON NOT NULL,
++    related_questions_json JSON NOT NULL,
++    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    CONSTRAINT fk_chat_messages_user FOREIGN KEY (user_id) REFERENCES users(id),
++    INDEX idx_chat_messages_user_created (user_id, created_at)
++);
+\ No newline at end of file
+diff --git a/backend/src/test/java/com/smak/app/user/UserRepositoryTest.java b/backend/src/test/java/com/smak/app/user/UserRepositoryTest.java
+new file mode 100644
+index 0000000..3af1ee7
+--- /dev/null
++++ b/backend/src/test/java/com/smak/app/user/UserRepositoryTest.java
+@@ -0,0 +1,29 @@
++package com.smak.app.user;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
++
++import java.util.Optional;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++@DataJpaTest
++class UserRepositoryTest {
++    @Autowired
++    private UserRepository userRepository;
++
++    @Test
++    void findsUserByPhone() {
++        User user = new User();
++        user.setPhone("13800138000");
++        user.setPasswordHash("hash");
++        user.setNickname("用户1380");
++        userRepository.save(user);
++
++        Optional<User> found = userRepository.findByPhone("13800138000");
++
++        assertThat(found).isPresent();
++        assertThat(found.get().getNickname()).isEqualTo("用户1380");
++    }
++}
+\ No newline at end of file
+diff --git a/docs/PROJECT_PLAN.md b/docs/PROJECT_PLAN.md
+index 0b9e8f1..36e82f3 100644
+--- a/docs/PROJECT_PLAN.md
++++ b/docs/PROJECT_PLAN.md
+@@ -16,21 +16,21 @@
+ - 接手提示：执行任何开发任务前，先把对应任务状态改为 `in_progress`；完成后改为 `completed` 并写清完成情况和验证结果。
+ 
+ ## 任务列表
+ 
+ | ID | 状态 | 模块 | 任务 | 完成情况 | 负责人/接手提示 |
+ |---|---|---|---|---|---|
+ | D-001 | completed | 设计 | 确认业务完整闭环设计规格 | 已完成规格文档并经用户确认 | 规格路径见当前总体状态 |
+ | P-001 | completed | 计划 | 编制详细实施计划 | 已生成详细实施计划，并完成覆盖性、占位符和类型一致性自检 | 下一步选择执行方式并从 T-001 开始 |
+ | T-001 | completed | 工程基础 | 初始化仓库、运行环境、后端和前端骨架 | 已创建根目录配置、Docker Compose、后端 Spring Boot 骨架、前端 UniApp 骨架；后端因环境问题（Java版本过低、Maven未安装）未完成测试；前端因依赖版本冲突未完成构建 | 下一步实现后端通用响应、异常、校验和安全基础 |
+ | T-002 | completed | 后端基础 | 实现后端通用响应、异常、校验和安全基础 | 已实现 ApiResponse、ErrorCode、BusinessException、GlobalExceptionHandler、JwtTokenProvider、SecurityConfig；相关测试因环境问题（Java版本过低、Maven未安装）未完成 | 下一步实现数据库迁移、实体和 Repository |
+-| T-003 | pending | 数据库 | 实现 Flyway 迁移、实体和 Repository | 未开始 | 依赖 T-002 |
++| T-003 | completed | 数据库 | 实现 Flyway 迁移、实体和 Repository | 已完成所有代码创建，因环境问题（Maven未安装、Docker未安装、Java版本过低）未完成测试和验证 | 依赖 T-002 |
+ | T-004 | pending | 认证用户 | 实现手机号密码注册登录、JWT、用户资料和设置 | 未开始 | 依赖 T-003 |
+ | T-005 | pending | 测算 | 实现六类测算 Mock 闭环和历史记录 | 未开始 | 依赖 T-004 |
+ | T-006 | pending | 收藏 | 实现收藏、取消收藏和收藏列表 | 未开始 | 依赖 T-005 |
+ | T-007 | pending | 黄历 | 实现月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 未开始 | 依赖 T-004 |
+ | T-008 | pending | 问答 | 实现 AI 问答 Mock 闭环和问答历史 | 未开始 | 依赖 T-004 |
+ | T-009 | pending | 前端基础 | 实现 UniApp 基础结构、主题、请求封装和登录态 | 未开始 | 依赖 T-001、T-004 |
+ | T-010 | pending | 前端业务 | 实现登录注册、首页、六类测算、结果页、历史和收藏 | 未开始 | 依赖 T-009、T-005、T-006 |
+ | T-011 | pending | 前端扩展 | 实现黄历、问答、个人中心和设置 | 未开始 | 依赖 T-009、T-007、T-008 |
+ | T-012 | pending | 验收交付 | 完成 Docker 联调、端到端验收、README 和交接说明 | 未开始 | 依赖 T-001 至 T-011 |
+ 
+@@ -53,17 +53,18 @@
+ |---|---|---|---|---|
+ 
+ ## 待解决问题 / 阻塞项
+ 
+ | ID | 状态 | 问题 | 影响 | 建议动作 |
+ |---|---|---|---|---|
+ | 1 | open | Java版本过低 | 当前Java版本是1.8，但项目需要Java 17 | 安装Java 17并配置环境变量 |
+ | 2 | open | Maven未安装 | 系统中没有Maven | 安装Maven 3.9+ |
+ | 3 | open | Docker未安装 | 系统中没有Docker | 安装Docker以支持容器化部署 |
+ | 4 | open | 前端依赖版本冲突 | UniApp依赖与Vue 3.5存在兼容性问题 | 需要使用--legacy-peer-deps或调整依赖版本 |
++| 5 | in_progress | Task3实施中 | 因环境缺少Maven和Docker，无法运行测试和启动应用 | 无法执行完整的验证流程
+ 
+ ## 变更记录
+ 
+ | 时间 | 更新内容 | 触发原因 |
+ |---|---|---|
+ | 2026-06-17 | 完成详细实施计划并将 P-001 标记为 completed | writing-plans 阶段完成 |
+ | 2026-06-17 | 创建项目计划与执行跟踪文件，登记设计、计划和实施任务 | 用户要求实时跟踪计划执行 |
+diff --git a/docs/superpowers/plans/task-3-report.md b/docs/superpowers/plans/task-3-report.md
+new file mode 100644
+index 0000000..b99c32e
+--- /dev/null
++++ b/docs/superpowers/plans/task-3-report.md
+@@ -0,0 +1,27 @@
++# Task 3 执行报告
++
++## 状态
++已完成所有代码文件创建，但因环境问题无法运行测试和验证
++
++## 变更摘要
++1. 创建了Flyway数据库迁移文件：`backend/src/main/resources/db/migration/V1__init_schema.sql`
++2. 创建了User实体类和Repository：`backend/src/main/java/com/smak/app/user/User.java`、`backend/src/main/java/com/smak/app/user/UserRepository.java`
++3. 创建了CalcRecord实体类和Repository：`backend/src/main/java/com/smak/app/calc/CalcRecord.java`、`backend/src/main/java/com/smak/app/calc/CalcRecordRepository.java`
++4. 创建了Favorite实体类和Repository：`backend/src/main/java/com/smak/app/favorite/Favorite.java`、`backend/src/main/java/com/smak/app/favorite/FavoriteRepository.java`
++5. 创建了ChatMessage实体类和Repository：`backend/src/main/java/com/smak/app/chat/ChatMessage.java`、`backend/src/main/java/com/smak/app/chat/ChatMessageRepository.java`
++6. 创建了UserRepositoryTest测试类：`backend/src/test/java/com/smak/app/user/UserRepositoryTest.java`
++
++## commit hash
++因当前目录不是git仓库，未执行git commit
++
++## 实际运行的测试/构建命令和结果
++1. `mvn test -Dtest=UserRepositoryTest` - 失败，原因：mvn命令未找到（Maven未安装）
++2. `docker compose up -d mysql redis` - 失败，原因：docker命令未找到（Docker未安装）
++3. `mvn spring-boot:run` - 失败，原因：mvn命令未找到
++
++## concerns
++1. 环境缺少Maven，无法编译和运行测试
++2. 环境缺少Docker，无法启动数据库进行完整验证
++3. 当前Java版本为1.8，项目需要Java 17
++
++所有代码文件已按要求创建完成，但无法进行实际的测试和运行验证。
+\ No newline at end of file

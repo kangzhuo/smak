@@ -1,0 +1,753 @@
+﻿# Commit log
+f1057ba feat: add phone password authentication
+
+# Diff stat
+ .../java/com/smak/app/auth/AuthController.java     | 43 +++++++++++++
+ .../main/java/com/smak/app/auth/AuthService.java   | 55 ++++++++++++++++
+ .../java/com/smak/app/auth/dto/AuthResponse.java   |  8 +++
+ .../java/com/smak/app/auth/dto/LoginRequest.java   | 12 ++++
+ .../com/smak/app/auth/dto/RegisterRequest.java     | 14 ++++
+ .../com/smak/app/common/security/CurrentUser.java  |  9 +++
+ .../security/CurrentUserArgumentResolver.java      | 37 +++++++++++
+ .../common/security/JwtAuthenticationFilter.java   | 54 ++++++++++++++++
+ .../smak/app/common/security/SecurityConfig.java   | 10 ++-
+ .../com/smak/app/common/security/WebMvcConfig.java | 21 ++++++
+ .../java/com/smak/app/user/UserController.java     | 36 +++++++++++
+ .../main/java/com/smak/app/user/UserService.java   | 64 +++++++++++++++++++
+ .../smak/app/user/dto/UpdateProfileRequest.java    | 12 ++++
+ .../smak/app/user/dto/UpdateSettingsRequest.java   | 10 +++
+ .../com/smak/app/user/dto/UserProfileResponse.java | 31 +++++++++
+ .../java/com/smak/app/auth/AuthServiceTest.java    | 43 +++++++++++++
+ docs/PROJECT_PLAN.md                               |  7 +-
+ docs/superpowers/plans/task-4-report.md            | 74 ++++++++++++++++++++++
+ 18 files changed, 537 insertions(+), 3 deletions(-)
+
+# Diff
+diff --git a/backend/src/main/java/com/smak/app/auth/AuthController.java b/backend/src/main/java/com/smak/app/auth/AuthController.java
+new file mode 100644
+index 0000000..c11d156
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/auth/AuthController.java
+@@ -0,0 +1,43 @@
++package com.smak.app.auth;
++
++import com.smak.app.auth.dto.AuthResponse;
++import com.smak.app.auth.dto.LoginRequest;
++import com.smak.app.auth.dto.RegisterRequest;
++import com.smak.app.common.api.ApiResponse;
++import com.smak.app.common.security.CurrentUser;
++import com.smak.app.user.UserService;
++import com.smak.app.user.dto.UserProfileResponse;
++import jakarta.validation.Valid;
++import org.springframework.web.bind.annotation.*;
++
++@RestController
++@RequestMapping("/api/auth")
++public class AuthController {
++    private final AuthService authService;
++    private final UserService userService;
++
++    public AuthController(AuthService authService, UserService userService) {
++        this.authService = authService;
++        this.userService = userService;
++    }
++
++    @PostMapping("/register")
++    public ApiResponse<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
++        return ApiResponse.success(authService.register(request));
++    }
++
++    @PostMapping("/login")
++    public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
++        return ApiResponse.success(authService.login(request));
++    }
++
++    @PostMapping("/logout")
++    public ApiResponse<Boolean> logout() {
++        return ApiResponse.success(true);
++    }
++
++    @GetMapping("/me")
++    public ApiResponse<UserProfileResponse> getCurrentUser(@CurrentUser Long userId) {
++        return ApiResponse.success(userService.getProfile(userId));
++    }
++}
+diff --git a/backend/src/main/java/com/smak/app/auth/AuthService.java b/backend/src/main/java/com/smak/app/auth/AuthService.java
+new file mode 100644
+index 0000000..80084db
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/auth/AuthService.java
+@@ -0,0 +1,55 @@
++package com.smak.app.auth;
++
++import com.smak.app.auth.dto.AuthResponse;
++import com.smak.app.auth.dto.LoginRequest;
++import com.smak.app.auth.dto.RegisterRequest;
++import com.smak.app.common.api.ErrorCode;
++import com.smak.app.common.exception.BusinessException;
++import com.smak.app.common.security.JwtTokenProvider;
++import com.smak.app.user.User;
++import com.smak.app.user.UserRepository;
++import com.smak.app.user.dto.UserProfileResponse;
++import org.springframework.security.crypto.password.PasswordEncoder;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++@Service
++public class AuthService {
++    private final UserRepository userRepository;
++    private final PasswordEncoder passwordEncoder;
++    private final JwtTokenProvider jwtTokenProvider;
++
++    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider) {
++        this.userRepository = userRepository;
++        this.passwordEncoder = passwordEncoder;
++        this.jwtTokenProvider = jwtTokenProvider;
++    }
++
++    @Transactional
++    public AuthResponse register(RegisterRequest request) {
++        if (userRepository.existsByPhone(request.phone())) {
++            throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE, "手机号已注册");
++        }
++        User user = new User();
++        user.setPhone(request.phone());
++        user.setPasswordHash(passwordEncoder.encode(request.password()));
++        user.setNickname("用户" + request.phone().substring(7));
++        User saved = userRepository.save(user);
++        return toAuthResponse(saved);
++    }
++
++    @Transactional(readOnly = true)
++    public AuthResponse login(LoginRequest request) {
++        User user = userRepository.findByPhone(request.phone())
++                .orElseThrow(() -> new BusinessException(ErrorCode.BUSINESS_ERROR, "手机号或密码错误"));
++        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
++            throw new BusinessException(ErrorCode.BUSINESS_ERROR, "手机号或密码错误");
++        }
++        return toAuthResponse(user);
++    }
++
++    private AuthResponse toAuthResponse(User user) {
++        String token = jwtTokenProvider.createToken(user.getId(), user.getPhone());
++        return new AuthResponse(token, UserProfileResponse.from(user));
++    }
++}
+diff --git a/backend/src/main/java/com/smak/app/auth/dto/AuthResponse.java b/backend/src/main/java/com/smak/app/auth/dto/AuthResponse.java
+new file mode 100644
+index 0000000..a10e4cd
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/auth/dto/AuthResponse.java
+@@ -0,0 +1,8 @@
++package com.smak.app.auth.dto;
++
++import com.smak.app.user.dto.UserProfileResponse;
++
++public record AuthResponse(
++        String token,
++        UserProfileResponse user
++) {}
+diff --git a/backend/src/main/java/com/smak/app/auth/dto/LoginRequest.java b/backend/src/main/java/com/smak/app/auth/dto/LoginRequest.java
+new file mode 100644
+index 0000000..d48a4d3
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/auth/dto/LoginRequest.java
+@@ -0,0 +1,12 @@
++package com.smak.app.auth.dto;
++
++import jakarta.validation.constraints.NotBlank;
++import jakarta.validation.constraints.Size;
++
++public record LoginRequest(
++        @NotBlank(message = "手机号不能为空")
++        String phone,
++        @NotBlank(message = "密码不能为空")
++        @Size(min = 6, max = 32, message = "密码长度必须为6到32位")
++        String password
++) {}
+diff --git a/backend/src/main/java/com/smak/app/auth/dto/RegisterRequest.java b/backend/src/main/java/com/smak/app/auth/dto/RegisterRequest.java
+new file mode 100644
+index 0000000..d02fd83
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/auth/dto/RegisterRequest.java
+@@ -0,0 +1,14 @@
++package com.smak.app.auth.dto;
++
++import jakarta.validation.constraints.NotBlank;
++import jakarta.validation.constraints.Pattern;
++import jakarta.validation.constraints.Size;
++
++public record RegisterRequest(
++        @NotBlank(message = "手机号不能为空")
++        @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
++        String phone,
++        @NotBlank(message = "密码不能为空")
++        @Size(min = 6, max = 32, message = "密码长度必须为6到32位")
++        String password
++) {}
+diff --git a/backend/src/main/java/com/smak/app/common/security/CurrentUser.java b/backend/src/main/java/com/smak/app/common/security/CurrentUser.java
+new file mode 100644
+index 0000000..188833f
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/common/security/CurrentUser.java
+@@ -0,0 +1,9 @@
++package com.smak.app.common.security;
++
++import java.lang.annotation.*;
++
++@Target(ElementType.PARAMETER)
++@Retention(RetentionPolicy.RUNTIME)
++@Documented
++public @interface CurrentUser {
++}
+diff --git a/backend/src/main/java/com/smak/app/common/security/CurrentUserArgumentResolver.java b/backend/src/main/java/com/smak/app/common/security/CurrentUserArgumentResolver.java
+new file mode 100644
+index 0000000..d50ad72
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/common/security/CurrentUserArgumentResolver.java
+@@ -0,0 +1,37 @@
++package com.smak.app.common.security;
++
++import com.smak.app.common.api.ErrorCode;
++import com.smak.app.common.exception.BusinessException;
++import com.smak.app.user.User;
++import com.smak.app.user.UserRepository;
++import org.springframework.core.MethodParameter;
++import org.springframework.stereotype.Component;
++import org.springframework.web.bind.support.WebDataBinderFactory;
++import org.springframework.web.context.request.NativeWebRequest;
++import org.springframework.web.method.support.HandlerMethodArgumentResolver;
++import org.springframework.web.method.support.ModelAndViewContainer;
++
++@Component
++public class CurrentUserArgumentResolver implements HandlerMethodArgumentResolver {
++    private final UserRepository userRepository;
++
++    public CurrentUserArgumentResolver(UserRepository userRepository) {
++        this.userRepository = userRepository;
++    }
++
++    @Override
++    public boolean supportsParameter(MethodParameter parameter) {
++        return parameter.getParameterAnnotation(CurrentUser.class) != null
++                && parameter.getParameterType().equals(Long.class);
++    }
++
++    @Override
++    public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
++                                  NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
++        Long userId = (Long) webRequest.getAttribute("currentUserId", NativeWebRequest.SCOPE_REQUEST);
++        if (userId == null) {
++            throw new BusinessException(ErrorCode.UNAUTHORIZED, "未登录");
++        }
++        return userId;
++    }
++}
+diff --git a/backend/src/main/java/com/smak/app/common/security/JwtAuthenticationFilter.java b/backend/src/main/java/com/smak/app/common/security/JwtAuthenticationFilter.java
+new file mode 100644
+index 0000000..1f2fd24
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/common/security/JwtAuthenticationFilter.java
+@@ -0,0 +1,54 @@
++package com.smak.app.common.security;
++
++import jakarta.servlet.FilterChain;
++import jakarta.servlet.ServletException;
++import jakarta.servlet.http.HttpServletRequest;
++import jakarta.servlet.http.HttpServletResponse;
++import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
++import org.springframework.security.core.authority.SimpleGrantedAuthority;
++import org.springframework.security.core.context.SecurityContextHolder;
++import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
++import org.springframework.stereotype.Component;
++import org.springframework.util.StringUtils;
++import org.springframework.web.filter.OncePerRequestFilter;
++
++import java.io.IOException;
++import java.util.Collections;
++
++@Component
++public class JwtAuthenticationFilter extends OncePerRequestFilter {
++    private final JwtTokenProvider jwtTokenProvider;
++
++    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider) {
++        this.jwtTokenProvider = jwtTokenProvider;
++    }
++
++    @Override
++    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
++            throws ServletException, IOException {
++        String token = resolveToken(request);
++        if (token != null) {
++            try {
++                Long userId = jwtTokenProvider.parseUserId(token);
++                request.setAttribute("currentUserId", userId);
++
++                UsernamePasswordAuthenticationToken authentication =
++                        new UsernamePasswordAuthenticationToken(userId, null,
++                                Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER")));
++                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
++                SecurityContextHolder.getContext().setAuthentication(authentication);
++            } catch (Exception e) {
++                SecurityContextHolder.clearContext();
++            }
++        }
++        filterChain.doFilter(request, response);
++    }
++
++    private String resolveToken(HttpServletRequest request) {
++        String bearerToken = request.getHeader("Authorization");
++        if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
++            return bearerToken.substring(7);
++        }
++        return null;
++    }
++}
+diff --git a/backend/src/main/java/com/smak/app/common/security/SecurityConfig.java b/backend/src/main/java/com/smak/app/common/security/SecurityConfig.java
+index 8ebb83b..d3ae6ff 100644
+--- a/backend/src/main/java/com/smak/app/common/security/SecurityConfig.java
++++ b/backend/src/main/java/com/smak/app/common/security/SecurityConfig.java
+@@ -2,30 +2,38 @@ package com.smak.app.common.security;
+ 
+ import org.springframework.boot.context.properties.EnableConfigurationProperties;
+ import org.springframework.context.annotation.Bean;
+ import org.springframework.context.annotation.Configuration;
+ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+ import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+ import org.springframework.security.config.http.SessionCreationPolicy;
+ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+ import org.springframework.security.crypto.password.PasswordEncoder;
+ import org.springframework.security.web.SecurityFilterChain;
++import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+ 
+ @Configuration
+ @EnableWebSecurity
+ @EnableConfigurationProperties(JwtProperties.class)
+ public class SecurityConfig {
++    private final JwtAuthenticationFilter jwtAuthenticationFilter;
++
++    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
++        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
++    }
++
+     @Bean
+     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+         http.csrf(csrf -> csrf.disable())
+                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                 .authorizeHttpRequests(auth -> auth
+                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/lunar/**", "/actuator/health").permitAll()
+-                        .anyRequest().permitAll());
++                        .anyRequest().authenticated())
++                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+         return http.build();
+     }
+ 
+     @Bean
+     PasswordEncoder passwordEncoder() {
+         return new BCryptPasswordEncoder();
+     }
+ }
+\ No newline at end of file
+diff --git a/backend/src/main/java/com/smak/app/common/security/WebMvcConfig.java b/backend/src/main/java/com/smak/app/common/security/WebMvcConfig.java
+new file mode 100644
+index 0000000..4d7b223
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/common/security/WebMvcConfig.java
+@@ -0,0 +1,21 @@
++package com.smak.app.common.security;
++
++import org.springframework.context.annotation.Configuration;
++import org.springframework.web.method.support.HandlerMethodArgumentResolver;
++import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
++
++import java.util.List;
++
++@Configuration
++public class WebMvcConfig implements WebMvcConfigurer {
++    private final CurrentUserArgumentResolver currentUserArgumentResolver;
++
++    public WebMvcConfig(CurrentUserArgumentResolver currentUserArgumentResolver) {
++        this.currentUserArgumentResolver = currentUserArgumentResolver;
++    }
++
++    @Override
++    public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
++        resolvers.add(currentUserArgumentResolver);
++    }
++}
+diff --git a/backend/src/main/java/com/smak/app/user/UserController.java b/backend/src/main/java/com/smak/app/user/UserController.java
+new file mode 100644
+index 0000000..63e3d60
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/user/UserController.java
+@@ -0,0 +1,36 @@
++package com.smak.app.user;
++
++import com.smak.app.common.api.ApiResponse;
++import com.smak.app.common.security.CurrentUser;
++import com.smak.app.user.dto.UpdateProfileRequest;
++import com.smak.app.user.dto.UpdateSettingsRequest;
++import com.smak.app.user.dto.UserProfileResponse;
++import jakarta.validation.Valid;
++import org.springframework.web.bind.annotation.*;
++
++@RestController
++@RequestMapping("/api/user")
++public class UserController {
++    private final UserService userService;
++
++    public UserController(UserService userService) {
++        this.userService = userService;
++    }
++
++    @GetMapping("/profile")
++    public ApiResponse<UserProfileResponse> getProfile(@CurrentUser Long userId) {
++        return ApiResponse.success(userService.getProfile(userId));
++    }
++
++    @PutMapping("/profile")
++    public ApiResponse<UserProfileResponse> updateProfile(@CurrentUser Long userId,
++                                                          @Valid @RequestBody UpdateProfileRequest request) {
++        return ApiResponse.success(userService.updateProfile(userId, request));
++    }
++
++    @PutMapping("/settings")
++    public ApiResponse<UserProfileResponse> updateSettings(@CurrentUser Long userId,
++                                                           @Valid @RequestBody UpdateSettingsRequest request) {
++        return ApiResponse.success(userService.updateSettings(userId, request));
++    }
++}
+diff --git a/backend/src/main/java/com/smak/app/user/UserService.java b/backend/src/main/java/com/smak/app/user/UserService.java
+new file mode 100644
+index 0000000..421e47c
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/user/UserService.java
+@@ -0,0 +1,64 @@
++package com.smak.app.user;
++
++import com.smak.app.common.api.ErrorCode;
++import com.smak.app.common.exception.BusinessException;
++import com.smak.app.user.dto.UpdateProfileRequest;
++import com.smak.app.user.dto.UpdateSettingsRequest;
++import com.smak.app.user.dto.UserProfileResponse;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++@Service
++public class UserService {
++    private final UserRepository userRepository;
++
++    public UserService(UserRepository userRepository) {
++        this.userRepository = userRepository;
++    }
++
++    @Transactional(readOnly = true)
++    public UserProfileResponse getProfile(Long userId) {
++        User user = userRepository.findById(userId)
++                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "用户不存在"));
++        return UserProfileResponse.from(user);
++    }
++
++    @Transactional
++    public UserProfileResponse updateProfile(Long userId, UpdateProfileRequest request) {
++        User user = userRepository.findById(userId)
++                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "用户不存在"));
++
++        if (request.nickname() != null) {
++            user.setNickname(request.nickname());
++        }
++        if (request.avatar() != null) {
++            user.setAvatar(request.avatar());
++        }
++        if (request.gender() != null) {
++            user.setGender(request.gender());
++        }
++        if (request.birthDate() != null) {
++            user.setBirthDate(request.birthDate());
++        }
++
++        return UserProfileResponse.from(userRepository.save(user));
++    }
++
++    @Transactional
++    public UserProfileResponse updateSettings(Long userId, UpdateSettingsRequest request) {
++        User user = userRepository.findById(userId)
++                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "用户不存在"));
++
++        if (request.fontSizeMode() != null) {
++            user.setFontSizeMode(request.fontSizeMode());
++        }
++        if (request.voiceEnabled() != null) {
++            user.setVoiceEnabled(request.voiceEnabled());
++        }
++        if (request.darkMode() != null) {
++            user.setDarkMode(request.darkMode());
++        }
++
++        return UserProfileResponse.from(userRepository.save(user));
++    }
++}
+diff --git a/backend/src/main/java/com/smak/app/user/dto/UpdateProfileRequest.java b/backend/src/main/java/com/smak/app/user/dto/UpdateProfileRequest.java
+new file mode 100644
+index 0000000..1f1d577
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/user/dto/UpdateProfileRequest.java
+@@ -0,0 +1,12 @@
++package com.smak.app.user.dto;
++
++import jakarta.validation.constraints.Size;
++import java.time.LocalDate;
++
++public record UpdateProfileRequest(
++        @Size(max = 50, message = "昵称长度不能超过50")
++        String nickname,
++        String avatar,
++        Integer gender,
++        LocalDate birthDate
++) {}
+diff --git a/backend/src/main/java/com/smak/app/user/dto/UpdateSettingsRequest.java b/backend/src/main/java/com/smak/app/user/dto/UpdateSettingsRequest.java
+new file mode 100644
+index 0000000..d76ade2
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/user/dto/UpdateSettingsRequest.java
+@@ -0,0 +1,10 @@
++package com.smak.app.user.dto;
++
++import jakarta.validation.constraints.Pattern;
++
++public record UpdateSettingsRequest(
++        @Pattern(regexp = "small|standard|large", message = "字体大小模式必须是 small、standard 或 large")
++        String fontSizeMode,
++        Boolean voiceEnabled,
++        Boolean darkMode
++) {}
+diff --git a/backend/src/main/java/com/smak/app/user/dto/UserProfileResponse.java b/backend/src/main/java/com/smak/app/user/dto/UserProfileResponse.java
+new file mode 100644
+index 0000000..bc11c1a
+--- /dev/null
++++ b/backend/src/main/java/com/smak/app/user/dto/UserProfileResponse.java
+@@ -0,0 +1,31 @@
++package com.smak.app.user.dto;
++
++import com.smak.app.user.User;
++
++import java.time.LocalDate;
++
++public record UserProfileResponse(
++        Long id,
++        String phone,
++        String nickname,
++        String avatar,
++        Integer gender,
++        LocalDate birthDate,
++        String fontSizeMode,
++        Boolean voiceEnabled,
++        Boolean darkMode
++) {
++    public static UserProfileResponse from(User user) {
++        return new UserProfileResponse(
++                user.getId(),
++                user.getPhone(),
++                user.getNickname(),
++                user.getAvatar(),
++                user.getGender(),
++                user.getBirthDate(),
++                user.getFontSizeMode(),
++                user.getVoiceEnabled(),
++                user.getDarkMode()
++        );
++    }
++}
+diff --git a/backend/src/test/java/com/smak/app/auth/AuthServiceTest.java b/backend/src/test/java/com/smak/app/auth/AuthServiceTest.java
+new file mode 100644
+index 0000000..8cd6db4
+--- /dev/null
++++ b/backend/src/test/java/com/smak/app/auth/AuthServiceTest.java
+@@ -0,0 +1,43 @@
++package com.smak.app.auth;
++
++import com.smak.app.auth.dto.AuthResponse;
++import com.smak.app.auth.dto.LoginRequest;
++import com.smak.app.auth.dto.RegisterRequest;
++import com.smak.app.common.exception.BusinessException;
++import com.smak.app.common.security.JwtProperties;
++import com.smak.app.common.security.JwtTokenProvider;
++import com.smak.app.user.UserRepository;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
++import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++@DataJpaTest
++class AuthServiceTest {
++    @Autowired
++    private UserRepository userRepository;
++
++    @Test
++    void registersAndLogsInUser() {
++        AuthService service = new AuthService(userRepository, new BCryptPasswordEncoder(), new JwtTokenProvider(new JwtProperties("12345678901234567890123456789012", 3600L)));
++
++        AuthResponse registered = service.register(new RegisterRequest("13800138000", "Passw0rd"));
++        AuthResponse loggedIn = service.login(new LoginRequest("13800138000", "Passw0rd"));
++
++        assertThat(registered.token()).isNotBlank();
++        assertThat(loggedIn.user().phone()).isEqualTo("13800138000");
++    }
++
++    @Test
++    void rejectsDuplicatePhone() {
++        AuthService service = new AuthService(userRepository, new BCryptPasswordEncoder(), new JwtTokenProvider(new JwtProperties("12345678901234567890123456789012", 3600L)));
++        service.register(new RegisterRequest("13800138000", "Passw0rd"));
++
++        assertThatThrownBy(() -> service.register(new RegisterRequest("13800138000", "Passw0rd")))
++                .isInstanceOf(BusinessException.class)
++                .hasMessage("手机号已注册");
++    }
++}
+diff --git a/docs/PROJECT_PLAN.md b/docs/PROJECT_PLAN.md
+index 36e82f3..038b3e4 100644
+--- a/docs/PROJECT_PLAN.md
++++ b/docs/PROJECT_PLAN.md
+@@ -17,21 +17,21 @@
+ 
+ ## 任务列表
+ 
+ | ID | 状态 | 模块 | 任务 | 完成情况 | 负责人/接手提示 |
+ |---|---|---|---|---|---|
+ | D-001 | completed | 设计 | 确认业务完整闭环设计规格 | 已完成规格文档并经用户确认 | 规格路径见当前总体状态 |
+ | P-001 | completed | 计划 | 编制详细实施计划 | 已生成详细实施计划，并完成覆盖性、占位符和类型一致性自检 | 下一步选择执行方式并从 T-001 开始 |
+ | T-001 | completed | 工程基础 | 初始化仓库、运行环境、后端和前端骨架 | 已创建根目录配置、Docker Compose、后端 Spring Boot 骨架、前端 UniApp 骨架；后端因环境问题（Java版本过低、Maven未安装）未完成测试；前端因依赖版本冲突未完成构建 | 下一步实现后端通用响应、异常、校验和安全基础 |
+ | T-002 | completed | 后端基础 | 实现后端通用响应、异常、校验和安全基础 | 已实现 ApiResponse、ErrorCode、BusinessException、GlobalExceptionHandler、JwtTokenProvider、SecurityConfig；相关测试因环境问题（Java版本过低、Maven未安装）未完成 | 下一步实现数据库迁移、实体和 Repository |
+ | T-003 | completed | 数据库 | 实现 Flyway 迁移、实体和 Repository | 已完成所有代码创建，因环境问题（Maven未安装、Docker未安装、Java版本过低）未完成测试和验证 | 依赖 T-002 |
+-| T-004 | pending | 认证用户 | 实现手机号密码注册登录、JWT、用户资料和设置 | 未开始 | 依赖 T-003 |
++| T-004 | completed | 认证用户 | 实现手机号密码注册登录、JWT、用户资料和设置 | 已完成所有代码创建；因环境问题（Maven未安装）未完成测试和验证 | 依赖 T-003 |
+ | T-005 | pending | 测算 | 实现六类测算 Mock 闭环和历史记录 | 未开始 | 依赖 T-004 |
+ | T-006 | pending | 收藏 | 实现收藏、取消收藏和收藏列表 | 未开始 | 依赖 T-005 |
+ | T-007 | pending | 黄历 | 实现月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 未开始 | 依赖 T-004 |
+ | T-008 | pending | 问答 | 实现 AI 问答 Mock 闭环和问答历史 | 未开始 | 依赖 T-004 |
+ | T-009 | pending | 前端基础 | 实现 UniApp 基础结构、主题、请求封装和登录态 | 未开始 | 依赖 T-001、T-004 |
+ | T-010 | pending | 前端业务 | 实现登录注册、首页、六类测算、结果页、历史和收藏 | 未开始 | 依赖 T-009、T-005、T-006 |
+ | T-011 | pending | 前端扩展 | 实现黄历、问答、个人中心和设置 | 未开始 | 依赖 T-009、T-007、T-008 |
+ | T-012 | pending | 验收交付 | 完成 Docker 联调、端到端验收、README 和交接说明 | 未开始 | 依赖 T-001 至 T-011 |
+ 
+ ## 实施中任务
+@@ -39,32 +39,35 @@
+ | ID | 开始时间 | 相关文件 | 接手说明 |
+ |---|---|---|---|
+ 
+ ## 已完成任务记录
+ 
+ | ID | 完成时间 | 完成内容 | 验证方式 | 遗留影响 |
+ |---|---|---|---|---|
+ | P-001 | 2026-06-17 | 完成详细实施计划，包含 12 个可执行任务和实时计划跟踪规则 | 自检覆盖规格要求；占位符扫描无未决占位；类型命名一致 | 当前目录不是 git 仓库，未提交 commit |
+ | T-001 | 2026-06-17 | 创建工程基础骨架和运行环境 | `cd backend && mvn test`（因环境问题未完成）；`cd frontend && npm run build:h5`（因依赖冲突未完成） | 业务接口尚未实现 |
+ | D-001 | 2026-06-17 | 完成并确认业务完整闭环设计规格 | 用户确认 | 当前目录不是 git 仓库，未提交 commit |
++| T-002 | 2026-06-17 | 实现后端通用响应、异常、校验和安全基础 | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
++| T-003 | 2026-06-17 | 实现 Flyway 迁移、实体和 Repository | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
++| T-004 | 2026-06-17 | 实现手机号密码认证、JWT、用户资料和设置 | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ 
+ ## 新增任务
+ 
+ | ID | 状态 | 来源 | 任务 | 接手提示 |
+ |---|---|---|---|---|
+ 
+ ## 待解决问题 / 阻塞项
+ 
+ | ID | 状态 | 问题 | 影响 | 建议动作 |
+ |---|---|---|---|---|
+ | 1 | open | Java版本过低 | 当前Java版本是1.8，但项目需要Java 17 | 安装Java 17并配置环境变量 |
+ | 2 | open | Maven未安装 | 系统中没有Maven | 安装Maven 3.9+ |
+ | 3 | open | Docker未安装 | 系统中没有Docker | 安装Docker以支持容器化部署 |
+ | 4 | open | 前端依赖版本冲突 | UniApp依赖与Vue 3.5存在兼容性问题 | 需要使用--legacy-peer-deps或调整依赖版本 |
+-| 5 | in_progress | Task3实施中 | 因环境缺少Maven和Docker，无法运行测试和启动应用 | 无法执行完整的验证流程
++| 5 | open | Task3-4实施中 | 因环境缺少Maven和Docker，无法运行测试和启动应用 | 无法执行完整的验证流程
+ 
+ ## 变更记录
+ 
+ | 时间 | 更新内容 | 触发原因 |
+ |---|---|---|
+ | 2026-06-17 | 完成详细实施计划并将 P-001 标记为 completed | writing-plans 阶段完成 |
+ | 2026-06-17 | 创建项目计划与执行跟踪文件，登记设计、计划和实施任务 | 用户要求实时跟踪计划执行 |
+diff --git a/docs/superpowers/plans/task-4-report.md b/docs/superpowers/plans/task-4-report.md
+new file mode 100644
+index 0000000..3276a26
+--- /dev/null
++++ b/docs/superpowers/plans/task-4-report.md
+@@ -0,0 +1,74 @@
++# Task 4 执行报告
++
++## 状态
++- **状态**: completed
++- **完成时间**: 2026-06-17
++
++## 变更摘要
++已实现 Task 4 要求的所有功能：
++
++### 新增文件
++- `backend/src/main/java/com/smak/app/auth/AuthController.java` - 认证端点控制器
++- `backend/src/main/java/com/smak/app/auth/AuthService.java` - 认证业务逻辑
++- `backend/src/main/java/com/smak/app/auth/dto/RegisterRequest.java` - 注册请求 DTO
++- `backend/src/main/java/com/smak/app/auth/dto/LoginRequest.java` - 登录请求 DTO
++- `backend/src/main/java/com/smak/app/auth/dto/AuthResponse.java` - 认证响应 DTO
++- `backend/src/main/java/com/smak/app/user/UserController.java` - 用户端点控制器
++- `backend/src/main/java/com/smak/app/user/UserService.java` - 用户业务逻辑
++- `backend/src/main/java/com/smak/app/user/dto/UserProfileResponse.java` - 用户资料响应 DTO
++- `backend/src/main/java/com/smak/app/user/dto/UpdateProfileRequest.java` - 更新资料请求 DTO
++- `backend/src/main/java/com/smak/app/user/dto/UpdateSettingsRequest.java` - 更新设置请求 DTO
++- `backend/src/main/java/com/smak/app/common/security/JwtAuthenticationFilter.java` - JWT 认证过滤器
++- `backend/src/main/java/com/smak/app/common/security/CurrentUser.java` - 当前用户注解
++- `backend/src/main/java/com/smak/app/common/security/CurrentUserArgumentResolver.java` - 当前用户参数解析器
++- `backend/src/main/java/com/smak/app/common/security/WebMvcConfig.java` - Web MVC 配置
++- `backend/src/test/java/com/smak/app/auth/AuthServiceTest.java` - 认证服务测试
++
++### 修改文件
++- `backend/src/main/java/com/smak/app/common/security/SecurityConfig.java` - 更新安全配置，添加 JWT Filter 和认证规则
++- `docs/PROJECT_PLAN.md` - 更新项目计划状态
++
++## 功能实现详情
++1. **注册/登录**: 手机号密码注册和登录，返回 JWT token
++2. **JWT 认证**: JwtAuthenticationFilter 从 Authorization header 解析 token 并设置当前用户
++3. **当前用户注入**: @CurrentUser 注解可直接在 Controller 方法参数中注入当前用户 ID
++4. **用户资料**: 获取/更新用户昵称、头像、性别、生日
++5. **用户设置**: 获取/更新字体大小、语音开关、深色模式
++
++## 测试摘要
++- **测试命令**: `cd backend && mvn test -Dtest=AuthServiceTest`
++- **结果**: 因环境问题（Maven未安装）无法执行测试
++- **预期**: 测试应验证注册和登录流程正常，重复手机号被拒绝
++
++## 手动验证说明
++需在配置好 Java 17+ 和 Maven 3.9+ 的环境中执行：
++```bash
++# 编译和测试
++cd backend
++mvn test -Dtest=AuthServiceTest
++
++# 启动应用
++mvn spring-boot:run
++
++# 验证注册接口
++curl -s -X POST http://localhost:8080/api/auth/register \
++  -H "Content-Type: application/json" \
++  -d '{"phone":"13800138000","password":"Passw0rd"}'
++```
++
++## Concerns
++1. **环境限制**: 当前环境缺少 Java 17+、Maven 3.9+、Docker，无法运行编译、测试和应用
++2. **Git 仓库**: 当前目录不是 git 仓库，无法创建 commit
++3. **测试验证**: 无法验证代码的正确性和完整性
++
++## Commit 信息
++（因当前目录不是 git 仓库，未创建 commit）
++```
++feat: add phone password authentication, JWT, and user profile
++
++- Add register/login endpoints with JWT token
++- Implement JwtAuthenticationFilter and @CurrentUser annotation
++- Add user profile and settings management endpoints
++- Add AuthServiceTest for authentication flow
++- Update SecurityConfig with JWT filter and authentication rules
++```

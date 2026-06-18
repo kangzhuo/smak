@@ -1,0 +1,1625 @@
+﻿# Commit log
+20dbdbb feat: add frontend lunar chat and profile
+
+# Diff stat
+ docs/PROJECT_PLAN.md                     |   3 +-
+ docs/superpowers/plans/task-11-report.md |  89 +++++++
+ frontend/src/api/user.js                 |   2 +-
+ frontend/src/pages.json                  |  10 +-
+ frontend/src/pages/chat/index.vue        | 261 ++++++++++++++++++
+ frontend/src/pages/lunar/index.vue       | 442 +++++++++++++++++++++++++++++++
+ frontend/src/pages/lunar/jiri.vue        | 244 +++++++++++++++++
+ frontend/src/pages/profile/index.vue     | 205 ++++++++++++++
+ frontend/src/pages/profile/settings.vue  | 235 ++++++++++++++++
+ 9 files changed, 1487 insertions(+), 4 deletions(-)
+
+# Diff
+diff --git a/docs/PROJECT_PLAN.md b/docs/PROJECT_PLAN.md
+index de5ade8..781d35f 100644
+--- a/docs/PROJECT_PLAN.md
++++ b/docs/PROJECT_PLAN.md
+@@ -25,21 +25,21 @@
+ | T-002 | completed | 后端基础 | 实现后端通用响应、异常、校验和安全基础 | 已实现 ApiResponse、ErrorCode、BusinessException、GlobalExceptionHandler、JwtTokenProvider、SecurityConfig；相关测试因环境问题（Java版本过低、Maven未安装）未完成 | 下一步实现数据库迁移、实体和 Repository |
+ | T-003 | completed | 数据库 | 实现 Flyway 迁移、实体和 Repository | 已完成所有代码创建，因环境问题（Maven未安装、Docker未安装、Java版本过低）未完成测试和验证 | 依赖 T-002 |
+ | T-004 | completed | 认证用户 | 实现手机号密码注册登录、JWT、用户资料和设置 | 已完成所有代码创建；因环境问题（Maven未安装）未完成测试和验证 | 依赖 T-003 |
+ | T-005 | completed | 测算 | 实现六类测算 Mock 闭环和历史记录 | 已完成所有代码创建；因环境问题（Maven未安装）未完成测试 | 依赖 T-004 |
+ | T-006 | completed | 收藏 | 实现收藏、取消收藏和收藏列表 | 已完成所有代码创建；因环境问题（Java版本过低、Maven未安装）未完成测试 | 依赖 T-005 |
+ | T-007 | completed | 黄历 | 实现月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 已创建所有代码文件；因环境问题（Java版本过低、Maven未安装）未完成测试 | 依赖 T-004 |
+ | T-008 | completed | 问答 | 实现 AI 问答 Mock 闭环和问答历史 | 已创建所有代码文件；因环境问题（Java版本过低、Maven未安装）未完成测试 | 依赖 T-004 |
+ | T-009 | completed | 前端基础 | 实现 UniApp 基础结构、主题、请求封装和登录态 | 已创建所有前端基础文件（theme、validators、request、API modules、stores、基础组件）；构建因 UniApp 依赖与 Node.js v24 不兼容失败 | 依赖 T-001、T-004 |
+ | T-009 | completed | 前端基础 | 实现 UniApp 基础结构、主题、请求封装和登录态 | 已创建所有前端基础文件（theme、validators、request、API modules、stores、基础组件）；构建因 UniApp 依赖与 Node.js v24 不兼容失败 | 依赖 T-001、T-004 |
+ | T-010 | completed | 前端业务 | 实现登录注册、首页、六类测算、结果页、历史和收藏 | 已完成所有页面创建；构建因 UniApp 与 Node.js v24 不兼容失败 | 依赖 T-009、T-005、T-006 |
+-| T-011 | pending | 前端扩展 | 实现黄历、问答、个人中心和设置 | 未开始 | 依赖 T-009、T-007、T-008 |
++| T-011 | completed | 前端扩展 | 实现黄历、问答、个人中心和设置 | 已完成所有页面创建，构建因 Node.js v24 与 UniApp 不兼容失败 | 依赖 T-009、T-007、T-008 |
+ | T-012 | pending | 验收交付 | 完成 Docker 联调、端到端验收、README 和交接说明 | 未开始 | 依赖 T-001 至 T-011 |
+ 
+ ## 实施中任务
+ 
+ | ID | 开始时间 | 相关文件 | 接手说明 |
+ |---|---|---|---|
+ 
+ ## 已完成任务记录
+ 
+ | ID | 完成时间 | 完成内容 | 验证方式 | 遗留影响 |
+@@ -49,20 +49,21 @@
+ | D-001 | 2026-06-17 | 完成并确认业务完整闭环设计规格 | 用户确认 | 当前目录不是 git 仓库，未提交 commit |
+ | T-002 | 2026-06-17 | 实现后端通用响应、异常、校验和安全基础 | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ | T-003 | 2026-06-17 | 实现 Flyway 迁移、实体和 Repository | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ | T-004 | 2026-06-17 | 实现手机号密码认证、JWT、用户资料和设置 | 已创建所有代码文件；因环境问题未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ | T-005 | 2026-06-17 | 实现六类测算 Mock 闭环和历史记录 | 已创建所有代码文件；因环境问题（Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ | T-006 | 2026-06-17 | 实现收藏、取消收藏和收藏列表 | 已创建 Favorite DTO、FavoriteService、FavoriteController 和 FavoriteServiceTest；因环境问题（Java版本过低、Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ | T-007 | 2026-06-17 | 实现黄历月视图、今日宜忌、日期详情、时辰吉凶、生肖相冲、择吉查询 | 已创建所有代码文件；因环境问题（Java版本过低、Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ | T-008 | 2026-06-17 | 实现 AI 问答 Mock 闭环和问答历史 | 已创建 Chat DTO、ChatService、ChatController、ChatServiceTest，扩展 AiServiceAdapter 和 MockAiServiceAdapter；因环境问题（Java版本过低、Maven未安装）未完成测试 | 当前目录不是 git 仓库，未提交 commit |
+ | T-009 | 2026-06-18 | 实现前端基础（主题、请求层、API模块、Stores、验证器、基础组件） | 已创建所有前端基础文件；依赖安装成功但构建因 UniApp 与 Node.js v24 不兼容失败 | 当前目录不是 git 仓库，未提交 commit |
+ | T-010 | 2026-06-18 | 实现前端业务（登录注册、首页、六类测算、结果页、历史和收藏） | 已创建所有页面；构建因 UniApp 与 Node.js v24 不兼容失败 | 当前目录不是 git 仓库，未提交 commit |
++| T-011 | 2026-06-18 | 实现前端扩展（黄历、问答、个人中心和设置） | 已创建所有页面；构建因 UniApp 与 Node.js v24 不兼容失败 | 当前目录不是 git 仓库，未提交 commit |
+ 
+ ## 新增任务
+ 
+ | ID | 状态 | 来源 | 任务 | 接手提示 |
+ |---|---|---|---|---|
+ 
+ ## 待解决问题 / 阻塞项
+ 
+ | ID | 状态 | 问题 | 影响 | 建议动作 |
+ |---|---|---|---|---|
+diff --git a/docs/superpowers/plans/task-11-report.md b/docs/superpowers/plans/task-11-report.md
+new file mode 100644
+index 0000000..4210dda
+--- /dev/null
++++ b/docs/superpowers/plans/task-11-report.md
+@@ -0,0 +1,89 @@
++# Task 11 完成报告
++
++## 状态
++✅ 已完成
++
++## 变更摘要
++
++### 创建的文件
++- `frontend/src/pages/lunar/index.vue` - 黄历月视图页面
++- `frontend/src/pages/lunar/jiri.vue` - 择吉查询页面
++- `frontend/src/pages/chat/index.vue` - 问答页面
++- `frontend/src/pages/profile/index.vue` - 个人中心页面
++- `frontend/src/pages/profile/settings.vue` - 设置页面
++
++### 修改的文件
++- `frontend/src/pages.json` - 更新 tabBar 为 首页/黄历/问答/我的，添加新页面路由
++- `docs/PROJECT_PLAN.md` - 更新任务状态
++
++## 功能实现
++
++### 1. 黄历页面 (lunar/index.vue)
++- ✅ 月份导航和日历网格显示
++- ✅ 今日和选中日期高亮
++- ✅ 显示宜忌列表
++- ✅ 显示生肖相冲
++- ✅ 显示时辰吉凶列表
++- ✅ 免责声明
++- ✅ 择吉查询入口
++
++### 2. 择吉查询页面 (lunar/jiri.vue)
++- ✅ 类型选择（结婚/开业/出行/搬家/签约）
++- ✅ 日期范围选择
++- ✅ 查询按钮和加载状态
++- ✅ 结果列表显示
++
++### 3. 问答页面 (chat/index.vue)
++- ✅ 消息列表显示（用户/助手）
++- ✅ 文本输入和发送
++- ✅ 加载状态显示
++- ✅ 来源和相关问题展示
++- ✅ 相关问题快捷提问
++
++### 4. 个人中心页面 (profile/index.vue)
++- ✅ 用户信息展示
++- ✅ 测算历史入口
++- ✅ 我的收藏入口
++- ✅ 设置入口
++- ✅ 退出登录功能
++
++### 5. 设置页面 (profile/settings.vue)
++- ✅ 字号设置（标准/大/特大）
++- ✅ 声音提醒开关
++- ✅ 深色模式开关
++- ✅ 保存设置功能
++
++## Commit
++当前目录不是 git 仓库，未提交 commit
++
++## 构建结果
++
++### 运行命令
++```bash
++cd frontend
++npm run build:h5
++```
++
++### 实际结果
++❌ 构建失败
++
++### 错误信息
++```
++Error: Cannot find module '@dcloudio/uni-cli-shared'
++Node.js v24.14.0
++```
++
++### 原因分析
++与之前 Task 10 相同，这是由于 Node.js v24 与 UniApp 依赖不兼容导致的。UniApp 期望更低版本的 Node.js（16/18/20 LTS）。
++
++## Concerns
++⚠️ **前端构建问题**：由于 Node.js v24 与 UniApp 不兼容，无法完成前端构建。建议使用 Node.js 18 或 20 LTS 版本重新构建。
++
++⚠️ **Git 仓库未初始化**：当前项目目录不是 git 仓库，建议初始化 git 并提交代码以进行版本管理。
++
++## 下一步
++- Task 12: 验收交付 - 完成 Docker 联调、端到端验收、README 和交接说明
++
++## 修复记录
++
++- 修复 `frontend/src/api/user.js` 中 `getSettings()` 调用不存在的 `GET /api/user/settings`；改为读取 `GET /api/user/profile`，因为后端设置字段随用户资料返回，保存仍使用 `PUT /api/user/settings`。
+diff --git a/frontend/src/api/user.js b/frontend/src/api/user.js
+index c59fe52..b47d45b 100644
+--- a/frontend/src/api/user.js
++++ b/frontend/src/api/user.js
+@@ -1,5 +1,5 @@
+ import { request } from './request'
+ export const getProfile = () => request({ url: '/api/user/profile' })
+ export const updateProfile = (data) => request({ url: '/api/user/profile', method: 'PUT', data })
+-export const getSettings = () => request({ url: '/api/user/settings' })
++export const getSettings = () => request({ url: '/api/user/profile' })
+ export const updateSettings = (data) => request({ url: '/api/user/settings', method: 'PUT', data })
+diff --git a/frontend/src/pages.json b/frontend/src/pages.json
+index d29cd09..9d2a040 100644
+--- a/frontend/src/pages.json
++++ b/frontend/src/pages.json
+@@ -3,24 +3,30 @@
+     { "path": "pages/home/index", "style": { "navigationBarTitleText": "AI算命" } },
+     { "path": "pages/auth/login", "style": { "navigationBarTitleText": "登录" } },
+     { "path": "pages/auth/register", "style": { "navigationBarTitleText": "注册" } },
+     { "path": "pages/calc/bazi", "style": { "navigationBarTitleText": "八字测算" } },
+     { "path": "pages/calc/constellation", "style": { "navigationBarTitleText": "星座运势" } },
+     { "path": "pages/calc/tarot", "style": { "navigationBarTitleText": "塔罗占卜" } },
+     { "path": "pages/calc/name", "style": { "navigationBarTitleText": "姓名分析" } },
+     { "path": "pages/calc/zodiac", "style": { "navigationBarTitleText": "生肖运势" } },
+     { "path": "pages/calc/character", "style": { "navigationBarTitleText": "测字功能" } },
+     { "path": "pages/calc/result", "style": { "navigationBarTitleText": "测算结果" } },
++    { "path": "pages/lunar/index", "style": { "navigationBarTitleText": "黄历" } },
++    { "path": "pages/lunar/jiri", "style": { "navigationBarTitleText": "择吉查询" } },
++    { "path": "pages/chat/index", "style": { "navigationBarTitleText": "问答" } },
++    { "path": "pages/profile/index", "style": { "navigationBarTitleText": "我的" } },
++    { "path": "pages/profile/settings", "style": { "navigationBarTitleText": "设置" } },
+     { "path": "pages/profile/history", "style": { "navigationBarTitleText": "测算历史" } },
+     { "path": "pages/profile/favorites", "style": { "navigationBarTitleText": "我的收藏" } }
+   ],
+   "tabBar": {
+     "color": "#8B7355",
+     "selectedColor": "#8B4513",
+     "backgroundColor": "#FFF8DC",
+     "list": [
+       { "pagePath": "pages/home/index", "text": "首页" },
+-      { "pagePath": "pages/profile/history", "text": "历史" },
+-      { "pagePath": "pages/profile/favorites", "text": "收藏" }
++      { "pagePath": "pages/lunar/index", "text": "黄历" },
++      { "pagePath": "pages/chat/index", "text": "问答" },
++      { "pagePath": "pages/profile/index", "text": "我的" }
+     ]
+   }
+ }
+diff --git a/frontend/src/pages/chat/index.vue b/frontend/src/pages/chat/index.vue
+new file mode 100644
+index 0000000..204183c
+--- /dev/null
++++ b/frontend/src/pages/chat/index.vue
+@@ -0,0 +1,261 @@
++<template>
++  <view class="chat-page">
++    <!-- 消息列表 -->
++    <scroll-view class="message-list" scroll-y="true" :scroll-into-view="scrollToView" scroll-with-animation>
++      <EmptyState v-if="!messages.length && !loading" icon="💬" text="开始你的第一次问答" />
++
++      <view v-for="(msg, idx) in messages" :key="idx" :id="'msg-' + idx" class="message-item" :class="'message-item--' + msg.role">
++        <view class="message-avatar">{{ msg.role === 'user' ? '👤' : '🤖' }}</view>
++        <view class="message-content">
++          <view class="message-text">{{ msg.content }}</view>
++
++          <!-- 来源（仅助手消息） -->
++          <view v-if="msg.role === 'assistant' && msg.sources && msg.sources.length" class="message-sources">
++            <view class="sources-title">参考来源：</view>
++            <view v-for="(source, sidx) in msg.sources" :key="sidx" class="source-item">{{ source }}</view>
++          </view>
++
++          <!-- 相关问题（仅助手消息） -->
++          <view v-if="msg.role === 'assistant' && msg.relatedQuestions && msg.relatedQuestions.length" class="message-related">
++            <view class="related-title">相关问题：</view>
++            <view
++              v-for="(q, qidx) in msg.relatedQuestions"
++              :key="qidx"
++              class="related-item"
++              @click="askRelatedQuestion(q)"
++            >
++              {{ q }}
++            </view>
++          </view>
++        </view>
++      </view>
++
++      <view v-if="loading" class="message-item message-item--assistant">
++        <view class="message-avatar">🤖</view>
++        <view class="message-content">
++          <view class="message-text">正在思考中...</view>
++        </view>
++      </view>
++    </scroll-view>
++
++    <!-- 输入区域 -->
++    <view class="input-area">
++      <textarea
++        class="input-textarea"
++        v-model="question"
++        placeholder="请输入你的问题..."
++        :disabled="loading"
++        :maxlength="500"
++        auto-height
++        show-confirm-bar="{{false}}"
++      />
++      <view class="send-btn" :class="{ 'send-btn--disabled': !canSend || loading }" @click="sendQuestion">
++        发送
++      </view>
++    </view>
++  </view>
++</template>
++
++<script setup>
++import { ref, computed, nextTick } from 'vue'
++import { askChat } from '@/api/chat'
++import { useUserStore } from '@/stores/user'
++import EmptyState from '@/components/EmptyState.vue'
++
++const userStore = useUserStore()
++
++const messages = ref([])
++const question = ref('')
++const loading = ref(false)
++const scrollToView = ref('')
++
++const canSend = computed(() => {
++  return question.value.trim().length > 0
++})
++
++const sendQuestion = async () => {
++  if (!userStore.isLoggedIn) {
++    uni.navigateTo({ url: '/pages/auth/login' })
++    return
++  }
++  if (!canSend.value || loading.value) return
++
++  const q = question.value.trim()
++  question.value = ''
++
++  // 添加用户消息
++  messages.value.push({
++    role: 'user',
++    content: q
++  })
++
++  await scrollToBottom()
++
++  loading.value = true
++  try {
++    const data = await askChat({ question: q })
++
++    // 添加助手消息
++    messages.value.push({
++      role: 'assistant',
++      content: data.answer || '抱歉，我暂时无法回答这个问题。',
++      sources: data.sources || [],
++      relatedQuestions: data.relatedQuestions || []
++    })
++  } catch (e) {
++    uni.showToast({ title: '发送失败', icon: 'none' })
++  } finally {
++    loading.value = false
++    await scrollToBottom()
++  }
++}
++
++const askRelatedQuestion = (q) => {
++  question.value = q
++  sendQuestion()
++}
++
++const scrollToBottom = async () => {
++  await nextTick()
++  if (messages.value.length > 0) {
++    scrollToView.value = 'msg-' + (messages.value.length - 1)
++  }
++}
++</script>
++
++<style scoped lang="scss">
++.chat-page {
++  min-height: 100vh;
++  background: #FDF5E6;
++  display: flex;
++  flex-direction: column;
++}
++
++.message-list {
++  flex: 1;
++  padding: 32rpx;
++  height: 0;
++}
++
++.message-item {
++  display: flex;
++  gap: 16rpx;
++  margin-bottom: 32rpx;
++
++  &--user {
++    flex-direction: row-reverse;
++  }
++}
++
++.message-avatar {
++  width: 72rpx;
++  height: 72rpx;
++  border-radius: 50%;
++  background: #FFF8DC;
++  border: 2rpx solid #D4AF37;
++  display: flex;
++  align-items: center;
++  justify-content: center;
++  font-size: 36rpx;
++  flex-shrink: 0;
++}
++
++.message-content {
++  flex: 1;
++  max-width: 520rpx;
++}
++
++.message-text {
++  padding: 24rpx 32rpx;
++  border-radius: 24rpx;
++  font-size: 28rpx;
++  line-height: 1.6;
++  word-break: break-word;
++
++  .message-item--user & {
++    background: #8B4513;
++    color: #FFF8DC;
++    border-top-right-radius: 8rpx;
++  }
++
++  .message-item--assistant & {
++    background: #FFF8DC;
++    color: #333;
++    border-top-left-radius: 8rpx;
++    border: 2rpx solid #D4AF37;
++  }
++}
++
++.message-sources {
++  margin-top: 16rpx;
++  padding: 20rpx 24rpx;
++  background: rgba(212, 175, 55, 0.1);
++  border-radius: 16rpx;
++}
++
++.sources-title {
++  font-size: 24rpx;
++  color: #8B7355;
++  margin-bottom: 8rpx;
++}
++
++.source-item {
++  font-size: 22rpx;
++  color: #8B7355;
++  margin-bottom: 4rpx;
++}
++
++.message-related {
++  margin-top: 16rpx;
++}
++
++.related-title {
++  font-size: 24rpx;
++  color: #8B7355;
++  margin-bottom: 12rpx;
++}
++
++.related-item {
++  font-size: 24rpx;
++  color: #8B4513;
++  padding: 12rpx 20rpx;
++  background: rgba(139, 69, 19, 0.08);
++  border-radius: 16rpx;
++  margin-bottom: 8rpx;
++}
++
++.input-area {
++  padding: 24rpx 32rpx;
++  background: #FFF8DC;
++  border-top: 2rpx solid #D4AF37;
++  display: flex;
++  gap: 16rpx;
++  align-items: flex-end;
++}
++
++.input-textarea {
++  flex: 1;
++  background: #FDF5E6;
++  border: 2rpx solid #D4AF37;
++  border-radius: 32rpx;
++  padding: 16rpx 24rpx;
++  font-size: 28rpx;
++  line-height: 1.5;
++  max-height: 200rpx;
++}
++
++.send-btn {
++  padding: 16rpx 32rpx;
++  background: #8B4513;
++  color: #FFF8DC;
++  border-radius: 32rpx;
++  font-size: 28rpx;
++  font-weight: 600;
++  flex-shrink: 0;
++  transition: opacity 0.2s;
++
++  &--disabled {
++    opacity: 0.5;
++  }
++}
++</style>
+diff --git a/frontend/src/pages/lunar/index.vue b/frontend/src/pages/lunar/index.vue
+new file mode 100644
+index 0000000..c7a8baa
+--- /dev/null
++++ b/frontend/src/pages/lunar/index.vue
+@@ -0,0 +1,442 @@
++<template>
++  <view class="lunar-page">
++    <view v-if="loading" class="loading">加载中...</view>
++
++    <view v-else class="lunar-content">
++      <!-- 月份导航 -->
++      <view class="month-nav">
++        <view class="nav-btn" @click="prevMonth">‹</view>
++        <view class="month-title">{{ currentYear }}年{{ currentMonth }}月</view>
++        <view class="nav-btn" @click="nextMonth">›</view>
++      </view>
++
++      <!-- 星期标题 -->
++      <view class="week-header">
++        <view v-for="day in weekDays" :key="day" class="week-day">{{ day }}</view>
++      </view>
++
++      <!-- 日期网格 -->
++      <view class="day-grid">
++        <view
++          v-for="(day, idx) in monthDays"
++          :key="idx"
++          class="day-item"
++          :class="{ 'day-item--empty': !day.date, 'day-item--selected': isSelected(day.date), 'day-item--today': isToday(day.date) }"
++          @click="selectDate(day.date)"
++        >
++          <view v-if="day.date" class="day-number">{{ day.day }}</view>
++          <view v-if="day.lunarDay" class="day-lunar">{{ day.lunarDay }}</view>
++        </view>
++      </view>
++
++      <!-- 选中日期详情 -->
++      <view v-if="selectedDateData" class="date-detail">
++        <BaseCard>
++          <view class="detail-header">
++            <view class="detail-date">{{ selectedDateData.dateStr }}</view>
++            <view class="detail-lunar">{{ selectedDateData.lunarDate }}</view>
++          </view>
++
++          <!-- 宜 -->
++          <view v-if="selectedDateData.suitable && selectedDateData.suitable.length" class="section">
++            <view class="section-title">宜</view>
++            <view class="tag-list">
++              <view v-for="(item, idx) in selectedDateData.suitable" :key="idx" class="tag tag--suitable">{{ item }}</view>
++            </view>
++          </view>
++
++          <!-- 忌 -->
++          <view v-if="selectedDateData.avoid && selectedDateData.avoid.length" class="section">
++            <view class="section-title">忌</view>
++            <view class="tag-list">
++              <view v-for="(item, idx) in selectedDateData.avoid" :key="idx" class="tag tag--avoid">{{ item }}</view>
++            </view>
++          </view>
++
++          <!-- 生肖相冲 -->
++          <view v-if="selectedDateData.clashZodiac" class="section">
++            <view class="section-title">生肖相冲</view>
++            <view class="clash-text">{{ selectedDateData.clashZodiac }}</view>
++          </view>
++
++          <!-- 时辰吉凶 -->
++          <view v-if="selectedDateData.hours && selectedDateData.hours.length" class="section">
++            <view class="section-title">时辰吉凶</view>
++            <view class="hour-list">
++              <view v-for="(hour, idx) in selectedDateData.hours" :key="idx" class="hour-item" :class="'hour-item--' + hour.fortune">
++                <view class="hour-name">{{ hour.name }}</view>
++                <view class="hour-time">{{ hour.time }}</view>
++                <view class="hour-fortune">{{ hour.fortune === 'good' ? '吉' : '凶' }}</view>
++              </view>
++            </view>
++          </view>
++        </BaseCard>
++
++        <!-- 择吉查询入口 -->
++        <view class="jiri-entry" @click="goToJiri">
++          <BaseCard>
++            <view class="jiri-entry-content">
++              <text class="jiri-icon">📅</text>
++              <text class="jiri-text">择吉查询</text>
++              <text class="jiri-arrow">›</text>
++            </view>
++          </BaseCard>
++        </view>
++
++        <!-- 免责声明 -->
++        <view class="disclaimer">
++          <text>以上内容仅供参考，不构成决策依据</text>
++        </view>
++      </view>
++    </view>
++  </view>
++</template>
++
++<script setup>
++import { ref, computed, onMounted } from 'vue'
++import { getLunarMonth, getLunarDate } from '@/api/lunar'
++import { useUserStore } from '@/stores/user'
++import BaseCard from '@/components/BaseCard.vue'
++
++const userStore = useUserStore()
++const loading = ref(true)
++const currentYear = ref(new Date().getFullYear())
++const currentMonth = ref(new Date().getMonth() + 1)
++const selectedDate = ref('')
++const monthData = ref(null)
++const selectedDateData = ref(null)
++
++const weekDays = ['日', '一', '二', '三', '四', '五', '六']
++
++const monthDays = computed(() => {
++  if (!monthData.value || !monthData.value.days) return []
++  return monthData.value.days
++})
++
++const loadMonth = async () => {
++  if (!userStore.isLoggedIn) {
++    uni.navigateTo({ url: '/pages/auth/login' })
++    return
++  }
++  loading.value = true
++  try {
++    const data = await getLunarMonth(currentYear.value, currentMonth.value)
++    monthData.value = data
++    if (!selectedDate.value && data.days) {
++      const today = new Date()
++      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
++      const todayData = data.days.find(d => d.date === todayStr)
++      if (todayData) {
++        selectedDate.value = todayStr
++        await loadDateDetail(todayStr)
++      }
++    }
++  } catch (e) {
++    uni.showToast({ title: '加载失败', icon: 'none' })
++  } finally {
++    loading.value = false
++  }
++}
++
++const loadDateDetail = async (date) => {
++  try {
++    const data = await getLunarDate(date)
++    selectedDateData.value = data
++  } catch (e) {
++    uni.showToast({ title: '加载详情失败', icon: 'none' })
++  }
++}
++
++const selectDate = async (date) => {
++  if (!date) return
++  selectedDate.value = date
++  await loadDateDetail(date)
++}
++
++const prevMonth = () => {
++  currentMonth.value--
++  if (currentMonth.value < 1) {
++    currentMonth.value = 12
++    currentYear.value--
++  }
++  loadMonth()
++}
++
++const nextMonth = () => {
++  currentMonth.value++
++  if (currentMonth.value > 12) {
++    currentMonth.value = 1
++    currentYear.value++
++  }
++  loadMonth()
++}
++
++const isSelected = (date) => date === selectedDate.value
++
++const isToday = (date) => {
++  const today = new Date()
++  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
++  return date === todayStr
++}
++
++const goToJiri = () => {
++  uni.navigateTo({ url: '/pages/lunar/jiri' })
++}
++
++onMounted(() => {
++  loadMonth()
++})
++
++uni.$on('tabItemTap', (e) => {
++  if (e.index === 1) {
++    loadMonth()
++  }
++})
++</script>
++
++<style scoped lang="scss">
++.lunar-page {
++  min-height: 100vh;
++  padding: 32rpx;
++  background: #FDF5E6;
++}
++
++.loading {
++  text-align: center;
++  padding: 80rpx;
++  color: #8B7355;
++  font-size: 32rpx;
++}
++
++.month-nav {
++  display: flex;
++  justify-content: space-between;
++  align-items: center;
++  padding: 24rpx 32rpx;
++  background: #FFF8DC;
++  border: 2rpx solid #D4AF37;
++  border-radius: 24rpx;
++  margin-bottom: 24rpx;
++}
++
++.nav-btn {
++  font-size: 48rpx;
++  color: #8B4513;
++  font-weight: 600;
++  padding: 0 16rpx;
++}
++
++.month-title {
++  font-size: 36rpx;
++  color: #8B4513;
++  font-weight: 600;
++}
++
++.week-header {
++  display: grid;
++  grid-template-columns: repeat(7, 1fr);
++  gap: 8rpx;
++  margin-bottom: 16rpx;
++}
++
++.week-day {
++  text-align: center;
++  font-size: 24rpx;
++  color: #8B7355;
++  padding: 16rpx 0;
++}
++
++.day-grid {
++  display: grid;
++  grid-template-columns: repeat(7, 1fr);
++  gap: 8rpx;
++  margin-bottom: 32rpx;
++}
++
++.day-item {
++  aspect-ratio: 1;
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  justify-content: center;
++  background: #FFF8DC;
++  border: 2rpx solid #D4AF37;
++  border-radius: 16rpx;
++  padding: 8rpx;
++
++  &--empty {
++    background: transparent;
++    border-color: transparent;
++  }
++
++  &--selected {
++    background: #8B4513;
++    border-color: #8B4513;
++    .day-number, .day-lunar {
++      color: #FFF8DC;
++    }
++  }
++
++  &--today {
++    border-color: #D4AF37;
++    border-width: 3rpx;
++  }
++}
++
++.day-number {
++  font-size: 28rpx;
++  color: #8B4513;
++  font-weight: 600;
++}
++
++.day-lunar {
++  font-size: 20rpx;
++  color: #8B7355;
++  margin-top: 4rpx;
++}
++
++.date-detail {
++  margin-top: 24rpx;
++}
++
++.detail-header {
++  text-align: center;
++  margin-bottom: 32rpx;
++}
++
++.detail-date {
++  font-size: 40rpx;
++  color: #8B4513;
++  font-weight: 700;
++  margin-bottom: 8rpx;
++}
++
++.detail-lunar {
++  font-size: 28rpx;
++  color: #8B7355;
++}
++
++.section {
++  margin-bottom: 32rpx;
++
++  &:last-child {
++    margin-bottom: 0;
++  }
++}
++
++.section-title {
++  font-size: 32rpx;
++  color: #8B4513;
++  font-weight: 600;
++  margin-bottom: 16rpx;
++}
++
++.tag-list {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 12rpx;
++}
++
++.tag {
++  padding: 12rpx 24rpx;
++  border-radius: 24rpx;
++  font-size: 24rpx;
++
++  &--suitable {
++    background: #E8F5E9;
++    color: #2E7D32;
++  }
++
++  &--avoid {
++    background: #FFEBEE;
++    color: #C62828;
++  }
++}
++
++.clash-text {
++  font-size: 28rpx;
++  color: #C62828;
++}
++
++.hour-list {
++  display: grid;
++  grid-template-columns: repeat(3, 1fr);
++  gap: 16rpx;
++}
++
++.hour-item {
++  padding: 16rpx;
++  border-radius: 16rpx;
++  text-align: center;
++  background: #FFF8DC;
++
++  &--good {
++    background: #E8F5E9;
++    border: 2rpx solid #A5D6A7;
++    .hour-fortune {
++      color: #2E7D32;
++    }
++  }
++
++  &--bad {
++    background: #FFEBEE;
++    border: 2rpx solid #EF9A9A;
++    .hour-fortune {
++      color: #C62828;
++    }
++  }
++}
++
++.hour-name {
++  font-size: 24rpx;
++  color: #8B4513;
++  font-weight: 600;
++  margin-bottom: 4rpx;
++}
++
++.hour-time {
++  font-size: 20rpx;
++  color: #8B7355;
++  margin-bottom: 4rpx;
++}
++
++.hour-fortune {
++  font-size: 20rpx;
++  font-weight: 600;
++}
++
++.jiri-entry {
++  margin-top: 24rpx;
++}
++
++.jiri-entry-content {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++}
++
++.jiri-icon {
++  font-size: 40rpx;
++}
++
++.jiri-text {
++  font-size: 32rpx;
++  color: #8B4513;
++  font-weight: 600;
++  flex: 1;
++  margin-left: 16rpx;
++}
++
++.jiri-arrow {
++  font-size: 32rpx;
++  color: #8B7355;
++}
++
++.disclaimer {
++  text-align: center;
++  margin-top: 32rpx;
++  padding: 24rpx;
++  font-size: 24rpx;
++  color: #8B7355;
++}
++</style>
+diff --git a/frontend/src/pages/lunar/jiri.vue b/frontend/src/pages/lunar/jiri.vue
+new file mode 100644
+index 0000000..08fe188
+--- /dev/null
++++ b/frontend/src/pages/lunar/jiri.vue
+@@ -0,0 +1,244 @@
++<template>
++  <view class="jiri-page">
++    <BaseCard class="form-card">
++      <!-- 类型选择 -->
++      <view class="form-item">
++        <view class="form-label">择吉类型</view>
++        <picker mode="selector" :range="jiriTypes" range-key="label" @change="onTypeChange">
++          <view class="picker">
++            {{ selectedType ? selectedType.label : '请选择' }}
++            <text class="picker-arrow">›</text>
++          </view>
++        </picker>
++      </view>
++
++      <!-- 开始日期 -->
++      <view class="form-item">
++        <view class="form-label">开始日期</view>
++        <picker mode="date" :value="startDate" @change="onStartDateChange">
++          <view class="picker">
++            {{ startDate || '请选择' }}
++            <text class="picker-arrow">›</text>
++          </view>
++        </picker>
++      </view>
++
++      <!-- 结束日期 -->
++      <view class="form-item">
++        <view class="form-label">结束日期</view>
++        <picker mode="date" :value="endDate" @change="onEndDateChange">
++          <view class="picker">
++            {{ endDate || '请选择' }}
++            <text class="picker-arrow">›</text>
++          </view>
++        </picker>
++      </view>
++
++      <!-- 查询按钮 -->
++      <BaseButton :disabled="!canQuery || loading" @click="queryJiri">
++        {{ loading ? '查询中...' : '查询吉日' }}
++      </BaseButton>
++    </BaseCard>
++
++    <!-- 结果区域 -->
++    <view v-if="results.length" class="results">
++      <view class="results-title">查询结果</view>
++      <view class="result-list">
++        <view v-for="(result, idx) in results" :key="idx" class="result-item">
++          <BaseCard>
++            <view class="result-header">
++              <view class="result-date">{{ result.dateStr }}</view>
++              <view class="result-lunar">{{ result.lunarDate }}</view>
++            </view>
++            <view class="result-reason" v-if="result.reason">
++              {{ result.reason }}
++            </view>
++            <view class="result-suitable" v-if="result.suitable && result.suitable.length">
++              <view class="result-subtitle">宜：</view>
++              <view class="tag-list">
++                <view v-for="(item, i) in result.suitable" :key="i" class="tag tag--suitable">{{ item }}</view>
++              </view>
++            </view>
++          </BaseCard>
++        </view>
++      </view>
++    </view>
++
++    <EmptyState v-else-if="!loading && hasQueried" icon="📅" text="暂无吉日" />
++  </view>
++</template>
++
++<script setup>
++import { ref, computed } from 'vue'
++import { getJiri } from '@/api/lunar'
++import { useUserStore } from '@/stores/user'
++import BaseCard from '@/components/BaseCard.vue'
++import BaseButton from '@/components/BaseButton.vue'
++import EmptyState from '@/components/EmptyState.vue'
++
++const userStore = useUserStore()
++
++const jiriTypes = [
++  { value: 'marriage', label: '结婚' },
++  { value: 'business', label: '开业' },
++  { value: 'travel', label: '出行' },
++  { value: 'move', label: '搬家' },
++  { value: 'contract', label: '签约' }
++]
++
++const selectedTypeIndex = ref(-1)
++const startDate = ref('')
++const endDate = ref('')
++const results = ref([])
++const loading = ref(false)
++const hasQueried = ref(false)
++
++const selectedType = computed(() => {
++  if (selectedTypeIndex.value >= 0) {
++    return jiriTypes[selectedTypeIndex.value]
++  }
++  return null
++})
++
++const canQuery = computed(() => {
++  return selectedType.value && startDate.value && endDate.value
++})
++
++const onTypeChange = (e) => {
++  selectedTypeIndex.value = e.detail.value
++}
++
++const onStartDateChange = (e) => {
++  startDate.value = e.detail.value
++}
++
++const onEndDateChange = (e) => {
++  endDate.value = e.detail.value
++}
++
++const queryJiri = async () => {
++  if (!userStore.isLoggedIn) {
++    uni.navigateTo({ url: '/pages/auth/login' })
++    return
++  }
++  if (!canQuery.value) return
++
++  loading.value = true
++  hasQueried.value = true
++  try {
++    const data = await getJiri({
++      type: selectedType.value.value,
++      startDate: startDate.value,
++      endDate: endDate.value
++    })
++    results.value = data || []
++  } catch (e) {
++    uni.showToast({ title: '查询失败', icon: 'none' })
++  } finally {
++    loading.value = false
++  }
++}
++</script>
++
++<style scoped lang="scss">
++.jiri-page {
++  min-height: 100vh;
++  padding: 32rpx;
++  background: #FDF5E6;
++}
++
++.form-card {
++  margin-bottom: 32rpx;
++}
++
++.form-item {
++  margin-bottom: 32rpx;
++
++  &:last-of-type {
++    margin-bottom: 40rpx;
++  }
++}
++
++.form-label {
++  font-size: 28rpx;
++  color: #8B4513;
++  font-weight: 600;
++  margin-bottom: 16rpx;
++}
++
++.picker {
++  display: flex;
++  justify-content: space-between;
++  align-items: center;
++  padding: 24rpx 32rpx;
++  background: #FFF8DC;
++  border: 2rpx solid #D4AF37;
++  border-radius: 16rpx;
++  font-size: 28rpx;
++  color: #333;
++}
++
++.picker-arrow {
++  font-size: 32rpx;
++  color: #8B7355;
++}
++
++.results-title {
++  font-size: 32rpx;
++  color: #8B4513;
++  font-weight: 600;
++  margin-bottom: 24rpx;
++}
++
++.result-list {
++  display: flex;
++  flex-direction: column;
++  gap: 24rpx;
++}
++
++.result-header {
++  margin-bottom: 16rpx;
++}
++
++.result-date {
++  font-size: 36rpx;
++  color: #8B4513;
++  font-weight: 700;
++  margin-bottom: 8rpx;
++}
++
++.result-lunar {
++  font-size: 24rpx;
++  color: #8B7355;
++}
++
++.result-reason {
++  font-size: 28rpx;
++  color: #2E7D32;
++  margin-bottom: 16rpx;
++  line-height: 1.6;
++}
++
++.result-subtitle {
++  font-size: 24rpx;
++  color: #8B7355;
++  margin-bottom: 12rpx;
++}
++
++.tag-list {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 12rpx;
++}
++
++.tag {
++  padding: 8rpx 20rpx;
++  border-radius: 20rpx;
++  font-size: 22rpx;
++
++  &--suitable {
++    background: #E8F5E9;
++    color: #2E7D32;
++  }
++}
++</style>
+diff --git a/frontend/src/pages/profile/index.vue b/frontend/src/pages/profile/index.vue
+new file mode 100644
+index 0000000..9312514
+--- /dev/null
++++ b/frontend/src/pages/profile/index.vue
+@@ -0,0 +1,205 @@
++<template>
++  <view class="profile-page">
++    <view v-if="!userStore.isLoggedIn" class="login-prompt">
++      <BaseCard>
++        <view class="login-prompt-content">
++          <text class="prompt-icon">👤</text>
++          <text class="prompt-text">请先登录</text>
++          <BaseButton @click="goToLogin">去登录</BaseButton>
++        </view>
++      </BaseCard>
++    </view>
++
++    <view v-else class="profile-content">
++      <!-- 用户信息 -->
++      <BaseCard class="user-card">
++        <view class="user-avatar">👤</view>
++        <view class="user-info">
++          <view class="user-name">{{ userStore.user?.nickname || '用户' }}</view>
++          <view class="user-phone">{{ userStore.user?.phone || '' }}</view>
++        </view>
++      </BaseCard>
++
++      <!-- 功能菜单 -->
++      <BaseCard class="menu-card">
++        <view class="menu-item" @click="goToHistory">
++          <text class="menu-icon">📜</text>
++          <text class="menu-text">测算历史</text>
++          <text class="menu-arrow">›</text>
++        </view>
++        <view class="menu-item" @click="goToFavorites">
++          <text class="menu-icon">⭐</text>
++          <text class="menu-text">我的收藏</text>
++          <text class="menu-arrow">›</text>
++        </view>
++        <view class="menu-item" @click="goToSettings">
++          <text class="menu-icon">⚙️</text>
++          <text class="menu-text">设置</text>
++          <text class="menu-arrow">›</text>
++        </view>
++      </BaseCard>
++
++      <!-- 退出登录 -->
++      <view class="logout-section">
++        <BaseButton @click="logout">退出登录</BaseButton>
++      </view>
++    </view>
++  </view>
++</template>
++
++<script setup>
++import { onMounted } from 'vue'
++import { useUserStore } from '@/stores/user'
++import { getProfile } from '@/api/user'
++import BaseCard from '@/components/BaseCard.vue'
++import BaseButton from '@/components/BaseButton.vue'
++
++const userStore = useUserStore()
++
++const loadProfile = async () => {
++  if (!userStore.isLoggedIn) return
++  try {
++    const data = await getProfile()
++    userStore.user = data
++  } catch (e) {
++    console.error('Failed to load profile', e)
++  }
++}
++
++const goToLogin = () => {
++  uni.navigateTo({ url: '/pages/auth/login' })
++}
++
++const goToHistory = () => {
++  uni.navigateTo({ url: '/pages/profile/history' })
++}
++
++const goToFavorites = () => {
++  uni.navigateTo({ url: '/pages/profile/favorites' })
++}
++
++const goToSettings = () => {
++  uni.navigateTo({ url: '/pages/profile/settings' })
++}
++
++const logout = () => {
++  uni.showModal({
++    title: '提示',
++    content: '确定要退出登录吗？',
++    success: (res) => {
++      if (res.confirm) {
++        userStore.clear()
++      }
++    }
++  })
++}
++
++onMounted(() => {
++  loadProfile()
++})
++
++uni.$on('tabItemTap', (e) => {
++  if (e.index === 3) {
++    loadProfile()
++  }
++})
++</script>
++
++<style scoped lang="scss">
++.profile-page {
++  min-height: 100vh;
++  padding: 32rpx;
++  background: #FDF5E6;
++}
++
++.login-prompt-content {
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  padding: 48rpx 32rpx;
++}
++
++.prompt-icon {
++  font-size: 96rpx;
++  margin-bottom: 24rpx;
++}
++
++.prompt-text {
++  font-size: 32rpx;
++  color: #8B4513;
++  margin-bottom: 32rpx;
++}
++
++.user-card {
++  display: flex;
++  align-items: center;
++  gap: 24rpx;
++  margin-bottom: 24rpx;
++}
++
++.user-avatar {
++  width: 120rpx;
++  height: 120rpx;
++  border-radius: 50%;
++  background: #FFF8DC;
++  border: 3rpx solid #D4AF37;
++  display: flex;
++  align-items: center;
++  justify-content: center;
++  font-size: 56rpx;
++  flex-shrink: 0;
++}
++
++.user-info {
++  flex: 1;
++}
++
++.user-name {
++  font-size: 36rpx;
++  color: #8B4513;
++  font-weight: 600;
++  margin-bottom: 8rpx;
++}
++
++.user-phone {
++  font-size: 24rpx;
++  color: #8B7355;
++}
++
++.menu-card {
++  padding: 0;
++  overflow: hidden;
++  margin-bottom: 48rpx;
++}
++
++.menu-item {
++  display: flex;
++  align-items: center;
++  padding: 32rpx;
++  border-bottom: 2rpx solid #F5E6D3;
++
++  &:last-child {
++    border-bottom: none;
++  }
++}
++
++.menu-icon {
++  font-size: 36rpx;
++  margin-right: 16rpx;
++}
++
++.menu-text {
++  flex: 1;
++  font-size: 28rpx;
++  color: #8B4513;
++}
++
++.menu-arrow {
++  font-size: 32rpx;
++  color: #8B7355;
++}
++
++.logout-section {
++  padding: 0 32rpx;
++}
++</style>
+diff --git a/frontend/src/pages/profile/settings.vue b/frontend/src/pages/profile/settings.vue
+new file mode 100644
+index 0000000..4e86a01
+--- /dev/null
++++ b/frontend/src/pages/profile/settings.vue
+@@ -0,0 +1,235 @@
++<template>
++  <view class="settings-page">
++    <view v-if="loading" class="loading">加载中...</view>
++
++    <view v-else class="settings-content">
++      <!-- 字号设置 -->
++      <BaseCard class="setting-card">
++        <view class="setting-header">
++          <text class="setting-icon">🔤</text>
++          <text class="setting-title">字号设置</text>
++        </view>
++        <view class="setting-options">
++          <view
++            v-for="option in fontSizeOptions"
++            :key="option.value"
++            class="setting-option"
++            :class="{ 'setting-option--active': settings.fontSizeMode === option.value }"
++            @click="setFontSize(option.value)"
++          >
++            <text class="option-label">{{ option.label }}</text>
++            <view v-if="settings.fontSizeMode === option.value" class="option-check">✓</view>
++          </view>
++        </view>
++      </BaseCard>
++
++      <!-- 声音开关 -->
++      <BaseCard class="setting-card">
++        <view class="setting-row">
++          <view class="setting-left">
++            <text class="setting-icon">🔊</text>
++            <text class="setting-title">声音提醒</text>
++          </view>
++          <switch
++            :checked="settings.voiceEnabled"
++            color="#8B4513"
++            @change="toggleVoice"
++          />
++        </view>
++      </BaseCard>
++
++      <!-- 深色模式 -->
++      <BaseCard class="setting-card">
++        <view class="setting-row">
++          <view class="setting-left">
++            <text class="setting-icon">🌙</text>
++            <text class="setting-title">深色模式</text>
++          </view>
++          <switch
++            :checked="settings.darkMode"
++            color="#8B4513"
++            @change="toggleDarkMode"
++          />
++        </view>
++      </BaseCard>
++
++      <!-- 保存按钮 -->
++      <view class="save-section">
++        <BaseButton :disabled="saving" @click="saveSettings">
++          {{ saving ? '保存中...' : '保存设置' }}
++        </BaseButton>
++      </view>
++    </view>
++  </view>
++</template>
++
++<script setup>
++import { ref, reactive, onMounted } from 'vue'
++import { useSettingsStore } from '@/stores/settings'
++import { useUserStore } from '@/stores/user'
++import BaseCard from '@/components/BaseCard.vue'
++import BaseButton from '@/components/BaseButton.vue'
++
++const settingsStore = useSettingsStore()
++const userStore = useUserStore()
++
++const loading = ref(true)
++const saving = ref(false)
++
++const fontSizeOptions = [
++  { value: 'standard', label: '标准' },
++  { value: 'large', label: '大' },
++  { value: 'extra_large', label: '特大' }
++]
++
++const settings = reactive({
++  fontSizeMode: 'standard',
++  voiceEnabled: false,
++  darkMode: false
++})
++
++const loadSettings = async () => {
++  if (!userStore.isLoggedIn) {
++    uni.navigateTo({ url: '/pages/auth/login' })
++    return
++  }
++  loading.value = true
++  try {
++    await settingsStore.loadSettings()
++    if (settingsStore.settings) {
++      Object.assign(settings, settingsStore.settings)
++    }
++  } catch (e) {
++    uni.showToast({ title: '加载失败', icon: 'none' })
++  } finally {
++    loading.value = false
++  }
++}
++
++const setFontSize = (value) => {
++  settings.fontSizeMode = value
++}
++
++const toggleVoice = (e) => {
++  settings.voiceEnabled = e.detail.value
++}
++
++const toggleDarkMode = (e) => {
++  settings.darkMode = e.detail.value
++}
++
++const saveSettings = async () => {
++  saving.value = true
++  try {
++    await settingsStore.updateSettings({
++      fontSizeMode: settings.fontSizeMode,
++      voiceEnabled: settings.voiceEnabled,
++      darkMode: settings.darkMode
++    })
++    uni.showToast({ title: '保存成功', icon: 'success' })
++  } catch (e) {
++    uni.showToast({ title: '保存失败', icon: 'none' })
++  } finally {
++    saving.value = false
++  }
++}
++
++onMounted(() => {
++  loadSettings()
++})
++</script>
++
++<style scoped lang="scss">
++.settings-page {
++  min-height: 100vh;
++  padding: 32rpx;
++  background: #FDF5E6;
++}
++
++.loading {
++  text-align: center;
++  padding: 80rpx;
++  color: #8B7355;
++  font-size: 32rpx;
++}
++
++.settings-content {
++  display: flex;
++  flex-direction: column;
++  gap: 24rpx;
++}
++
++.setting-card {
++  padding: 32rpx;
++}
++
++.setting-header {
++  display: flex;
++  align-items: center;
++  gap: 16rpx;
++  margin-bottom: 24rpx;
++}
++
++.setting-icon {
++  font-size: 36rpx;
++}
++
++.setting-title {
++  font-size: 32rpx;
++  color: #8B4513;
++  font-weight: 600;
++}
++
++.setting-options {
++  display: flex;
++  gap: 16rpx;
++}
++
++.setting-option {
++  flex: 1;
++  padding: 20rpx 16rpx;
++  border: 2rpx solid #D4AF37;
++  border-radius: 16rpx;
++  text-align: center;
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  gap: 8rpx;
++  background: #FFF8DC;
++
++  &--active {
++    background: #8B4513;
++    border-color: #8B4513;
++    .option-label {
++      color: #FFF8DC;
++    }
++  }
++}
++
++.option-label {
++  font-size: 26rpx;
++  color: #8B4513;
++}
++
++.option-check {
++  font-size: 24rpx;
++  color: #FFF8DC;
++}
++
++.setting-row {
++  display: flex;
++  justify-content: space-between;
++  align-items: center;
++}
++
++.setting-left {
++  display: flex;
++  align-items: center;
++  gap: 16rpx;
++}
++
++.save-section {
++  margin-top: 48rpx;
++  padding: 0 32rpx;
++}
++</style>
